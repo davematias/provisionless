@@ -80,13 +80,26 @@ dispatch, and no other branch or repository can assume it:
       "Condition": {
         "StringEquals": {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-          "token.actions.githubusercontent.com:sub": "repo:davematias/provisionless:environment:e2e-deploy"
+          "token.actions.githubusercontent.com:sub": "repo:davematias@743771/provisionless@1363276808:environment:e2e-deploy"
         }
       }
     }
   ]
 }
 ```
+
+That subject contains the owner and repository IDs because this repository uses immutable OIDC
+subject claims, which GitHub enables for newer repositories. Check the exact prefix rather than
+guessing:
+
+```bash
+gh api repos/davematias/provisionless/actions/oidc/customization/sub --jq .sub_claim_prefix
+```
+
+The `sub` is that prefix plus `:environment:e2e-deploy`. If the API reports
+`"use_immutable_subject": false`, the classic prefix is `repo:davematias/provisionless` instead.
+A mismatched subject fails with `Not authorized to perform sts:AssumeRoleWithWebIdentity`, because
+STS cannot tell which part of the condition is wrong.
 
 Create the role with a one-time administrative identity, then delete that identity's access key. The
 role itself does not need administrator access. Attach `PowerUserAccess`, which covers every service
@@ -203,11 +216,16 @@ gh api -X POST repos/davematias/provisionless/environments/e2e-deploy/deployment
   -f name=main -f type=branch
 gh api -X POST repos/davematias/provisionless/environments/e2e-deploy/deployment-branch-policies \
   -f name='release-please--*' -f type=branch
+gh api -X POST repos/davematias/provisionless/environments/e2e-deploy/deployment-branch-policies \
+  -f name='refs/pull/*/merge' -f type=branch
 ```
 
-With those policies, manual dispatches work only on `main`, and pull requests only from branches
-starting with `release-please--`. Fork pull requests never reach the environment, so they cannot
-obtain credentials. No environment secrets are needed; the role ARN and region are variables.
+For `pull_request` events, GitHub evaluates environment branch policies against
+`refs/pull/<number>/merge`, not the head branch name, so the `refs/pull/*/merge` policy is required
+or every release pull request is rejected before any step runs. The job's own `if` still limits
+execution to same-repository pull requests from branches starting with `release-please--`, and fork
+pull requests never reach the environment, so they cannot obtain credentials. No environment
+secrets are needed; the role ARN and region are variables.
 
 ### Required check
 
@@ -237,8 +255,9 @@ minutes are free for this public repository. Set a budget alert in the test acco
 ## Troubleshooting
 
 - **The job fails before deploying.** Check that `AWS_E2E_ROLE_ARN` and `AWS_E2E_REGION` are set on
-  the `e2e-deploy` environment, and that the role's trust policy uses the
-  `repo:davematias/provisionless:environment:e2e-deploy` subject.
+  the `e2e-deploy` environment, and that the role's trust policy uses the subject from
+  `gh api repos/davematias/provisionless/actions/oidc/customization/sub --jq .sub_claim_prefix`
+  followed by `:environment:e2e-deploy`.
 - **`Could not assume role` on a branch or dispatch.** The environment branch policy rejected the
   ref. Manual dispatches must target `main`; pull requests must come from `release-please--*`
   branches in this repository.
