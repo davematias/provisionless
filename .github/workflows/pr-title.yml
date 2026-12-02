@@ -1,7 +1,10 @@
 name: PR title
 
+# pull_request_target is blocked by default on public repositories, and validating the title only
+# needs the event payload, so the ordinary pull request event is enough. Secrets and write tokens
+# are neither needed nor granted.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, edited, synchronize]
 
 permissions:
