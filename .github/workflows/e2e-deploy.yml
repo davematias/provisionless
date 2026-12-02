@@ -152,98 +152,89 @@ jobs:
             exit 0
           fi
 
-          collect_leftovers() {
+          problems=""
+          leftovers=""
+
+          record_check() {
+            local label="$1"
+            shift
             local value
-
-            value="$(aws logs describe-log-groups --region "$AWS_REGION" \
-              --log-group-name-prefix "/aws/lambda/${PREFIX}" \
-              --query 'logGroups[].logGroupName' --output text 2>&1)"
-            if [ -n "$value" ] && [ "$value" != "None" ]; then
-              echo "Lambda log groups: ${value}"
-            fi
-
-            value="$(aws logs describe-log-groups --region "$AWS_REGION" \
-              --log-group-name-prefix "/aws/apigateway/${PREFIX}" \
-              --query 'logGroups[].logGroupName' --output text 2>&1)"
-            if [ -n "$value" ] && [ "$value" != "None" ]; then
-              echo "API Gateway log groups: ${value}"
-            fi
-
-            value="$(aws lambda list-functions --region "$AWS_REGION" \
-              --query "Functions[?starts_with(FunctionName, '${PREFIX}')].FunctionName" \
-              --output text 2>&1)"
-            if [ -n "$value" ] && [ "$value" != "None" ]; then
-              echo "Lambda functions: ${value}"
-            fi
-
-            value="$(aws s3api list-buckets \
-              --query "Buckets[?starts_with(Name, '${PREFIX}-')].Name" --output text 2>&1)"
-            if [ -n "$value" ] && [ "$value" != "None" ]; then
-              echo "S3 buckets: ${value}"
-            fi
-
-            value="$(aws dynamodb list-tables --region "$AWS_REGION" \
-              --query "TableNames[?starts_with(@, '${PREFIX}')]" --output text 2>&1)"
-            if [ -n "$value" ] && [ "$value" != "None" ]; then
-              echo "DynamoDB tables: ${value}"
-            fi
-
-            value="$(aws sqs list-queues --region "$AWS_REGION" \
-              --queue-name-prefix "${PREFIX}" --query 'QueueUrls' --output text 2>&1)"
-            if [ -n "$value" ] && [ "$value" != "None" ]; then
-              echo "SQS queues: ${value}"
-            fi
-
-            value="$(aws sns list-topics --region "$AWS_REGION" \
-              --query "Topics[?contains(TopicArn, ':${PREFIX}')].TopicArn" --output text 2>&1)"
-            if [ -n "$value" ] && [ "$value" != "None" ]; then
-              echo "SNS topics: ${value}"
-            fi
-
-            value="$(aws apigatewayv2 get-apis --region "$AWS_REGION" \
-              --query "Items[?starts_with(Name, '${PREFIX}')].Name" --output text 2>&1)"
-            if [ -n "$value" ] && [ "$value" != "None" ]; then
-              echo "API Gateway APIs: ${value}"
-            fi
-
-            value="$(aws iam list-roles \
-              --query "Roles[?starts_with(RoleName, '${PREFIX}')].RoleName" --output text 2>&1)"
-            if [ -n "$value" ] && [ "$value" != "None" ]; then
-              echo "IAM roles: ${value}"
-            fi
-
-            value="$(aws cloudfront list-distributions \
-              --query "DistributionList.Items[?Comment=='${PREFIX}-admin'].Id" --output text 2>&1)"
-            if [ -n "$value" ] && [ "$value" != "None" ]; then
-              echo "CloudFront distributions: ${value}"
-            fi
-
-            listed="$("$PROJECT/node_modules/.bin/provisionless" list --json --region "$AWS_REGION" 2>&1)"
-            if [ $? -ne 0 ]; then
-              echo "Could not list tagged deployments: ${listed}"
+            if ! value="$("$@" 2>&1)"; then
+              problems+="${label}: ${value}"$'\n'
               return
             fi
-            value="$(printf '%s' "$listed" | jq -r --arg prefix "$PREFIX" \
-              '.[] | select(.prefix == $prefix) | .prefix' 2>&1)"
-            if [ -n "$value" ]; then
-              echo "Tagged deployments: ${value}"
+            if [ -n "$value" ] && [ "$value" != "None" ]; then
+              leftovers+="${label}: ${value}"$'\n'
             fi
           }
 
-          leftovers="$(collect_leftovers)"
+          check_tagged_deployments() {
+            local listed value
+            listed="$("$PROJECT/node_modules/.bin/provisionless" list --json --region "$AWS_REGION" 2>&1)"
+            if [ $? -ne 0 ]; then
+              problems+="Tagged deployments: ${listed}"$'\n'
+              return
+            fi
+            if ! value="$(printf '%s' "$listed" | jq -r --arg prefix "$PREFIX" \
+              '.[] | select(.prefix == $prefix) | .prefix' 2>&1)"; then
+              problems+="Tagged deployments: ${value}"$'\n'
+              return
+            fi
+            if [ -n "$value" ]; then
+              leftovers+="Tagged deployments: ${value}"$'\n'
+            fi
+          }
+
+          collect() {
+            problems=""
+            leftovers=""
+            record_check "Lambda log groups" aws logs describe-log-groups --region "$AWS_REGION" \
+              --log-group-name-prefix "/aws/lambda/${PREFIX}" \
+              --query 'logGroups[].logGroupName' --output text
+            record_check "API Gateway log groups" aws logs describe-log-groups --region "$AWS_REGION" \
+              --log-group-name-prefix "/aws/apigateway/${PREFIX}" \
+              --query 'logGroups[].logGroupName' --output text
+            record_check "Lambda functions" aws lambda list-functions --region "$AWS_REGION" \
+              --query "Functions[?starts_with(FunctionName, '${PREFIX}')].FunctionName" --output text
+            record_check "S3 buckets" aws s3api list-buckets \
+              --query "Buckets[?starts_with(Name, '${PREFIX}-')].Name" --output text
+            record_check "DynamoDB tables" aws dynamodb list-tables --region "$AWS_REGION" \
+              --query "TableNames[?starts_with(@, '${PREFIX}')]" --output text
+            record_check "SQS queues" aws sqs list-queues --region "$AWS_REGION" \
+              --queue-name-prefix "${PREFIX}" --query 'QueueUrls' --output text
+            record_check "SNS topics" aws sns list-topics --region "$AWS_REGION" \
+              --query "Topics[?contains(TopicArn, ':${PREFIX}')].TopicArn" --output text
+            record_check "API Gateway APIs" aws apigatewayv2 get-apis --region "$AWS_REGION" \
+              --query "Items[?starts_with(Name, '${PREFIX}')].Name" --output text
+            record_check "IAM roles" aws iam list-roles \
+              --query "Roles[?starts_with(RoleName, '${PREFIX}')].RoleName" --output text
+            record_check "CloudFront distributions" aws cloudfront list-distributions \
+              --query "DistributionList.Items[?Comment=='${PREFIX}-admin'].Id" --output text
+            check_tagged_deployments
+          }
+
+          collect
           for attempt in 1 2 3 4 5 6; do
-            if [ -z "$leftovers" ]; then
+            if [ -z "$problems" ] && [ -z "$leftovers" ]; then
               break
             fi
-            echo "::warning::Resources with the ${PREFIX} prefix remain; retrying in 15 seconds (attempt ${attempt}/6)."
+            echo "::warning::Cleanup is not verified yet; retrying in 15 seconds (attempt ${attempt}/6)."
             sleep 15
-            leftovers="$(collect_leftovers)"
+            collect
           done
 
+          status=0
+          if [ -n "$problems" ]; then
+            printf '%s\n' "$problems"
+            echo "::error::Could not verify that every ${PREFIX} resource was removed."
+            status=1
+          fi
           if [ -n "$leftovers" ]; then
             printf '%s\n' "$leftovers"
             echo "::error::The end-to-end deploy left resources with the ${PREFIX} prefix behind."
-            exit 1
+            status=1
           fi
-
-          echo "Torn down; no resources with the ${PREFIX} prefix remain."
+          if [ "$status" -eq 0 ]; then
+            echo "Torn down; no resources with the ${PREFIX} prefix remain."
+          fi
+          exit "$status"
