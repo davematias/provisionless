@@ -156,7 +156,11 @@ The identity that runs these commands only creates the provider and role, so it 
   "Statement": [
     {
       "Effect": "Allow",
-      "Action": ["iam:CreateOpenIDConnectProvider", "iam:GetOpenIDConnectProvider"],
+      "Action": [
+        "iam:CreateOpenIDConnectProvider",
+        "iam:GetOpenIDConnectProvider",
+        "iam:DeleteOpenIDConnectProvider"
+      ],
       "Resource": "*"
     },
     {
@@ -164,8 +168,11 @@ The identity that runs these commands only creates the provider and role, so it 
       "Action": [
         "iam:CreateRole",
         "iam:GetRole",
+        "iam:DeleteRole",
         "iam:AttachRolePolicy",
+        "iam:DetachRolePolicy",
         "iam:PutRolePolicy",
+        "iam:DeleteRolePolicy",
         "iam:TagRole"
       ],
       "Resource": "arn:aws:iam::<account-id>:role/provisionless-e2e"
