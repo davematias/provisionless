@@ -46,7 +46,8 @@ so overlapping runs cannot collide.
 
 Use a separate account with no production data. Attach a budget alert, keep the account's root
 credentials out of CI, and do not deploy anything else there. The gate creates and deletes real
-resources; an isolated account keeps a failed teardown from affecting anything else.
+resources, and its role can use most AWS services within the account, so an isolated account keeps a
+misconfigured run or a failed teardown from affecting anything else.
 
 Choose a region close to the repository's runners (for example `us-west-2`) and record the account
 ID and region.
@@ -87,11 +88,47 @@ dispatch, and no other branch or repository can assume it:
 }
 ```
 
-The role needs to manage the whole deployment stack. In a dedicated test account, attaching
-`AdministratorAccess` is the simplest correct policy: the CLI creates IAM roles and policies,
-CloudFront distributions, S3 buckets, DynamoDB tables, and more, and a narrower policy tends to fail
-in the middle of a deploy. Do not reuse this role outside the test account. `provisionless deploy
---preflight` reports missing permissions before provisioning.
+Create the role with a one-time administrative identity, then delete that identity's access key. The
+role itself does not need administrator access. Attach `PowerUserAccess`, which covers every service
+the deploy, discovery, and teardown paths use, then add an inline policy for the IAM operations the
+CLI performs. The inline policy is limited to the roles this run creates (`pv-e2e-*`), so the role
+cannot modify itself, create IAM users or access keys, or touch anything else in the account:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ManageDeploymentRoles",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetRole",
+        "iam:CreateRole",
+        "iam:DeleteRole",
+        "iam:AttachRolePolicy",
+        "iam:DetachRolePolicy",
+        "iam:PutRolePolicy",
+        "iam:DeleteRolePolicy",
+        "iam:TagRole"
+      ],
+      "Resource": "arn:aws:iam::<account-id>:role/pv-e2e-*"
+    },
+    {
+      "Sid": "PassDeploymentRolesToLambda",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::<account-id>:role/pv-e2e-*",
+      "Condition": {
+        "StringEquals": { "iam:PassedToService": "lambda.amazonaws.com" }
+      }
+    }
+  ]
+}
+```
+
+`PowerUserAccess` includes `iam:ListRoles`, which the leftover check needs. The gate passes
+`--region` to `provisionless list`, so it never calls `account:ListRegions`, which
+`PowerUserAccess` excludes.
 
 ```bash
 aws iam create-role \
@@ -99,8 +136,17 @@ aws iam create-role \
   --assume-role-policy-document file://trust-policy.json
 aws iam attach-role-policy \
   --role-name provisionless-e2e \
-  --policy-arn arn:aws:iam::aws:policy/AdministratorAccess
+  --policy-arn arn:aws:iam::aws:policy/PowerUserAccess
+aws iam put-role-policy \
+  --role-name provisionless-e2e \
+  --policy-name deployment-roles \
+  --policy-document file://deployment-roles-policy.json
 ```
+
+This policy is maintained by hand. `provisionless deploy --preflight` only simulates deploy-time
+actions, not teardown or discovery, so it cannot prove the policy complete. If a release gate run
+fails on `AccessDenied`, add the missing action to the inline policy (or replace `PowerUserAccess`
+if the gap is outside it) rather than reverting to administrator access.
 
 ### GitHub environment
 
