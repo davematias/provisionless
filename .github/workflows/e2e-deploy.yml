@@ -1,0 +1,266 @@
+name: End-to-end deploy
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-deploy-${{ github.head_ref || github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy and verify
+    # Release pull requests prove that the upcoming CLI can deploy. Every other pull request skips
+    # this job; the gate below reports that as a successful required check. Fork pull requests never
+    # run it: their head repository differs, and the e2e-deploy environment only issues OIDC
+    # credentials to this repository's branches.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.head_ref, 'release-please--'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: e2e-deploy
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_E2E_REGION }}
+      AWS_ROLE_ARN: ${{ vars.AWS_E2E_ROLE_ARN }}
+      PREFIX: pv-e2e-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Check the environment configuration
+        run: |
+          : "${AWS_ROLE_ARN:?Set the e2e-deploy environment variable AWS_E2E_ROLE_ARN}"
+          : "${AWS_REGION:?Set the e2e-deploy environment variable AWS_E2E_REGION}"
+          printf 'PROJECT=%s/provisionless-e2e\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v5
+        with:
+          # Validate the pull request commit itself, not GitHub's synthetic merge commit.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Use the pinned npm
+        run: npm install -g npm@11.9.0
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: provisionless-e2e-${{ github.run_id }}
+
+      - name: Build the CLI
+        run: npm run build --workspace=provisionless
+
+      - name: Build the deploy artifacts
+        run: |
+          version="$(node -p 'require("./packages/cli/package.json").version')"
+          printf 'VERSION=%s\n' "$version" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/release/provisionless-v${version}"
+          node packages/cli/dist/scripts/build-release-artifacts.js \
+            --version "$version" \
+            --out "$RUNNER_TEMP/release/provisionless-v${version}"
+
+      - name: Install the packed CLI in a clean project
+        run: |
+          mkdir -p "$PROJECT" "$RUNNER_TEMP/tarball"
+          npm pack --workspace=provisionless --pack-destination "$RUNNER_TEMP/tarball" --silent
+          cd "$PROJECT"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund "$RUNNER_TEMP"/tarball/*.tgz
+          ./node_modules/.bin/provisionless --version
+
+      - name: Deploy with the packed CLI
+        run: |
+          set -o pipefail
+
+          password="$(openssl rand -hex 16)"
+          printf '::add-mask::%s\n' "$password"
+          printf 'TEST_PASSWORD=%s\n' "$password" >> "$GITHUB_ENV"
+
+          cd "$RUNNER_TEMP/release"
+          nohup python3 -m http.server 8765 --bind 127.0.0.1 > "$RUNNER_TEMP/artifact-server.log" 2>&1 &
+          artifact_base_url="http://127.0.0.1:8765"
+          printf 'ARTIFACT_BASE_URL=%s\n' "$artifact_base_url" >> "$GITHUB_ENV"
+
+          for _ in $(seq 1 30); do
+            if curl -fsS "$artifact_base_url/provisionless-v${VERSION}/provisionless-v${VERSION}-SHA256SUMS" > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS "$artifact_base_url/provisionless-v${VERSION}/provisionless-v${VERSION}-SHA256SUMS" > /dev/null
+
+          cd "$PROJECT"
+          PROVISIONLESS_RELEASE_BASE_URL="$artifact_base_url" \
+          PROVISIONLESS_CACHE_DIR="$RUNNER_TEMP/cache" \
+            ./node_modules/.bin/provisionless deploy \
+            --region "$AWS_REGION" \
+            --prefix "$PREFIX" \
+            --media-bucket "$PREFIX-media" \
+            --no-domains \
+            --test-user-username e2e-admin \
+            --test-user-password "$password" \
+            --test-user-email e2e@example.com \
+            2>&1 | tee "$RUNNER_TEMP/deploy.log"
+
+      - name: Verify the deployment
+        run: |
+          api_url="$(sed -n 's/^\[provisionless\] API URL:[[:space:]]*//p' "$RUNNER_TEMP/deploy.log" | tail -n 1)"
+          admin_url="$(sed -n 's/^\[provisionless\] Admin URL:[[:space:]]*//p' "$RUNNER_TEMP/deploy.log" | tail -n 1)"
+          : "${api_url:?The deploy log does not contain the API URL}"
+          : "${admin_url:?The deploy log does not contain the admin URL}"
+          printf 'API_URL=%s\nADMIN_URL=%s\n' "$api_url" "$admin_url" >> "$GITHUB_ENV"
+
+          node packages/cli/dist/scripts/e2e-verify.js \
+            --api-url "$api_url" \
+            --admin-url "$admin_url" \
+            --username e2e-admin \
+            --password "$TEST_PASSWORD"
+
+      - name: Tear down and check for leftovers
+        if: always()
+        run: |
+          set +e
+
+          if [ -f "$RUNNER_TEMP/deploy.log" ] && [ -x "$PROJECT/node_modules/.bin/provisionless" ]; then
+            ( cd "$PROJECT" && ./node_modules/.bin/provisionless undeploy \
+              --region "$AWS_REGION" --prefix "$PREFIX" --yes --no-keep-data --delete-logs )
+            status=$?
+            if [ "$status" -ne 0 ]; then
+              echo "::warning::undeploy exited with status ${status}; checking for leftover resources"
+            fi
+          fi
+
+          if [ ! -f "$RUNNER_TEMP/deploy.log" ]; then
+            echo "No deployment was attempted; nothing to tear down."
+            exit 0
+          fi
+
+          problems=""
+          leftovers=""
+
+          record_check() {
+            local label="$1"
+            shift
+            local value
+            if ! value="$("$@" 2>&1)"; then
+              problems+="${label}: ${value}"$'\n'
+              return
+            fi
+            if [ -n "$value" ] && [ "$value" != "None" ]; then
+              leftovers+="${label}: ${value}"$'\n'
+            fi
+          }
+
+          check_tagged_deployments() {
+            local listed value
+            listed="$("$PROJECT/node_modules/.bin/provisionless" list --json --region "$AWS_REGION" 2>&1)"
+            if [ $? -ne 0 ]; then
+              problems+="Tagged deployments: ${listed}"$'\n'
+              return
+            fi
+            if ! value="$(printf '%s' "$listed" | jq -r --arg prefix "$PREFIX" \
+              '.[] | select(.prefix == $prefix) | .prefix' 2>&1)"; then
+              problems+="Tagged deployments: ${value}"$'\n'
+              return
+            fi
+            if [ -n "$value" ]; then
+              leftovers+="Tagged deployments: ${value}"$'\n'
+            fi
+          }
+
+          collect() {
+            problems=""
+            leftovers=""
+            record_check "Lambda log groups" aws logs describe-log-groups --region "$AWS_REGION" \
+              --log-group-name-prefix "/aws/lambda/${PREFIX}" \
+              --query 'logGroups[].logGroupName' --output text
+            record_check "API Gateway log groups" aws logs describe-log-groups --region "$AWS_REGION" \
+              --log-group-name-prefix "/aws/apigateway/${PREFIX}" \
+              --query 'logGroups[].logGroupName' --output text
+            record_check "Lambda functions" aws lambda list-functions --region "$AWS_REGION" \
+              --query "Functions[?starts_with(FunctionName, '${PREFIX}')].FunctionName" --output text
+            record_check "S3 buckets" aws s3api list-buckets \
+              --query "Buckets[?starts_with(Name, '${PREFIX}-')].Name" --output text
+            record_check "DynamoDB tables" aws dynamodb list-tables --region "$AWS_REGION" \
+              --query "TableNames[?starts_with(@, '${PREFIX}')]" --output text
+            record_check "SQS queues" aws sqs list-queues --region "$AWS_REGION" \
+              --queue-name-prefix "${PREFIX}" --query 'QueueUrls' --output text
+            record_check "SNS topics" aws sns list-topics --region "$AWS_REGION" \
+              --query "Topics[?contains(TopicArn, ':${PREFIX}')].TopicArn" --output text
+            record_check "API Gateway APIs" aws apigatewayv2 get-apis --region "$AWS_REGION" \
+              --query "Items[?starts_with(Name, '${PREFIX}')].Name" --output text
+            record_check "IAM roles" aws iam list-roles \
+              --query "Roles[?starts_with(RoleName, '${PREFIX}')].RoleName" --output text
+            record_check "CloudFront distributions" aws cloudfront list-distributions \
+              --query "DistributionList.Items[?Comment=='${PREFIX}-admin'].Id" --output text
+            check_tagged_deployments
+          }
+
+          collect
+          for attempt in 1 2 3 4 5 6; do
+            if [ -z "$problems" ] && [ -z "$leftovers" ]; then
+              break
+            fi
+            echo "::warning::Cleanup is not verified yet; retrying in 15 seconds (attempt ${attempt}/6)."
+            sleep 15
+            collect
+          done
+
+          status=0
+          if [ -n "$problems" ]; then
+            printf '%s\n' "$problems"
+            echo "::error::Could not verify that every ${PREFIX} resource was removed."
+            status=1
+          fi
+          if [ -n "$leftovers" ]; then
+            printf '%s\n' "$leftovers"
+            echo "::error::The end-to-end deploy left resources with the ${PREFIX} prefix behind."
+            status=1
+          fi
+          if [ "$status" -eq 0 ]; then
+            echo "Torn down; no resources with the ${PREFIX} prefix remain."
+          fi
+          exit "$status"
+
+  e2e:
+    name: End-to-end deploy
+    # This is the required check. It runs on every pull request and manual dispatch, so a normal
+    # pull request gets a real green check instead of a skipped one that looks like a missing check.
+    # It fails when the deploy job failed or was cancelled, and passes when there was nothing to do.
+    needs: deploy
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Evaluate the deploy result
+        env:
+          RESULT: ${{ needs.deploy.result }}
+        run: |
+          case "$RESULT" in
+            success|skipped)
+              echo "Deploy job result: ${RESULT}. The gate is satisfied."
+              ;;
+            *)
+              echo "::error::Deploy job result: ${RESULT}."
+              exit 1
+              ;;
+          esac
