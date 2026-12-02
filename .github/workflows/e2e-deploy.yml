@@ -13,12 +13,12 @@ permissions:
   contents: read
 
 jobs:
-  e2e-deploy:
-    name: End-to-end deploy
+  deploy:
+    name: Deploy and verify
     # Release pull requests prove that the upcoming CLI can deploy. Every other pull request skips
-    # the job, which GitHub reports as a successful check, so normal merges are never blocked.
-    # Fork pull requests never run it: their head repository differs, and the e2e-deploy environment
-    # only issues OIDC credentials to this repository's branches.
+    # this job; the gate below reports that as a successful required check. Fork pull requests never
+    # run it: their head repository differs, and the e2e-deploy environment only issues OIDC
+    # credentials to this repository's branches.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request' &&
@@ -238,3 +238,29 @@ jobs:
             echo "Torn down; no resources with the ${PREFIX} prefix remain."
           fi
           exit "$status"
+
+  e2e:
+    name: End-to-end deploy
+    # This is the required check. It runs on every pull request and manual dispatch, so a normal
+    # pull request gets a real green check instead of a skipped one that looks like a missing check.
+    # It fails when the deploy job failed or was cancelled, and passes when there was nothing to do.
+    needs: deploy
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Evaluate the deploy result
+        env:
+          RESULT: ${{ needs.deploy.result }}
+        run: |
+          case "$RESULT" in
+            success|skipped)
+              echo "Deploy job result: ${RESULT}. The gate is satisfied."
+              ;;
+            *)
+              echo "::error::Deploy job result: ${RESULT}."
+              exit 1
+              ;;
+          esac
