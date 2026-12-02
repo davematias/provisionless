@@ -148,6 +148,35 @@ actions, not teardown or discovery, so it cannot prove the policy complete. If a
 fails on `AccessDenied`, add the missing action to the inline policy (or replace `PowerUserAccess`
 if the gap is outside it) rather than reverting to administrator access.
 
+The identity that runs these commands only creates the provider and role, so it can be narrow too:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["iam:CreateOpenIDConnectProvider", "iam:GetOpenIDConnectProvider"],
+      "Resource": "*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole",
+        "iam:GetRole",
+        "iam:AttachRolePolicy",
+        "iam:PutRolePolicy",
+        "iam:TagRole"
+      ],
+      "Resource": "arn:aws:iam::<account-id>:role/provisionless-e2e"
+    }
+  ]
+}
+```
+
+Delete that identity's access key once the role exists. The workflow never uses it; it assumes
+`provisionless-e2e` through OIDC.
+
 ### GitHub environment
 
 The job runs in the `e2e-deploy` environment. Only that environment issues the OIDC credentials, and
