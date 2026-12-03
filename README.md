@@ -90,6 +90,12 @@ pull request and push to `main`, along with a dependency audit, secret scanning,
 analysis. See [docs/quality-and-security.md](docs/quality-and-security.md) for what each check
 does, how to reproduce it locally, and how to handle a finding.
 
+## Support
+
+Provisionless is free and open source under the AGPL-3.0. If it is useful to you, you can
+[support its development](https://github.com/sponsors/davematias). Sponsorship is optional and does
+not affect the license or your rights under it.
+
 ## License
 
 Copyright (C) 2026 David Matias. Licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0). You are free to use, modify, and self-host it, including commercially. If you run a modified version as a network service, you must release your source under the same license.
