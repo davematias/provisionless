@@ -42,8 +42,8 @@ export interface ObservabilityTargets {
   /** API Gateway HTTP API ID; omitted only when the API was not created. */
   apiId?: string;
   functions: AlarmFunction[];
-  /** Revalidation queue name (including the .fifo suffix). */
-  queueName: string;
+  /** Revalidation queue name (including the .fifo suffix); omitted for API-only deploys. */
+  queueName?: string;
   /** Revalidation dead-letter queue name (including the .fifo suffix). */
   deadLetterQueueName?: string;
   /** DynamoDB table names that should appear on the dashboard. */
@@ -116,17 +116,19 @@ export function buildAlarmDefinitions(
     });
   }
 
-  definitions.push({
-    name: `${prefix}-revalidation-queue-age`,
-    description: `The oldest revalidation message is at least ${REVALIDATION_QUEUE_AGE_SECONDS} seconds old.`,
-    namespace: "AWS/SQS",
-    metricName: "ApproximateAgeOfOldestMessage",
-    statistic: "Maximum",
-    dimensions: [{ Name: "QueueName", Value: targets.queueName }],
-    period: ALARM_PERIOD_SECONDS,
-    threshold: REVALIDATION_QUEUE_AGE_SECONDS,
-    comparisonOperator: "GreaterThanOrEqualToThreshold",
-  });
+  if (targets.queueName) {
+    definitions.push({
+      name: `${prefix}-revalidation-queue-age`,
+      description: `The oldest revalidation message is at least ${REVALIDATION_QUEUE_AGE_SECONDS} seconds old.`,
+      namespace: "AWS/SQS",
+      metricName: "ApproximateAgeOfOldestMessage",
+      statistic: "Maximum",
+      dimensions: [{ Name: "QueueName", Value: targets.queueName }],
+      period: ALARM_PERIOD_SECONDS,
+      threshold: REVALIDATION_QUEUE_AGE_SECONDS,
+      comparisonOperator: "GreaterThanOrEqualToThreshold",
+    });
+  }
 
   if (targets.deadLetterQueueName) {
     definitions.push({
@@ -409,38 +411,40 @@ export function buildDashboardBody(
     },
   });
 
-  const queueMetrics: unknown[][] = [
-    [
-      "AWS/SQS",
-      "ApproximateAgeOfOldestMessage",
-      "QueueName",
-      targets.queueName,
-      { stat: "Maximum", label: "Oldest message age" },
-    ],
-  ];
-  if (targets.deadLetterQueueName) {
-    queueMetrics.push([
-      "AWS/SQS",
-      "ApproximateNumberOfMessagesVisible",
-      "QueueName",
-      targets.deadLetterQueueName,
-      { stat: "Maximum", label: "Dead-letter depth" },
-    ]);
+  if (targets.queueName) {
+    const queueMetrics: unknown[][] = [
+      [
+        "AWS/SQS",
+        "ApproximateAgeOfOldestMessage",
+        "QueueName",
+        targets.queueName,
+        { stat: "Maximum", label: "Oldest message age" },
+      ],
+    ];
+    if (targets.deadLetterQueueName) {
+      queueMetrics.push([
+        "AWS/SQS",
+        "ApproximateNumberOfMessagesVisible",
+        "QueueName",
+        targets.deadLetterQueueName,
+        { stat: "Maximum", label: "Dead-letter depth" },
+      ]);
+    }
+    widgets.push({
+      type: "metric",
+      x: 12,
+      y,
+      width: 12,
+      height: 6,
+      properties: {
+        metrics: queueMetrics,
+        view: "timeSeries",
+        region,
+        title: "Revalidation queue",
+        period,
+      },
+    });
   }
-  widgets.push({
-    type: "metric",
-    x: 12,
-    y,
-    width: 12,
-    height: 6,
-    properties: {
-      metrics: queueMetrics,
-      view: "timeSeries",
-      region,
-      title: "Revalidation queue",
-      period,
-    },
-  });
   y += 6;
 
   widgets.push({

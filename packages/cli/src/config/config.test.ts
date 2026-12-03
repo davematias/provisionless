@@ -11,6 +11,7 @@ import {
   resolveAppPrefix,
   resolveDomains,
   resolveEmailFrom,
+  resolveLambdaMemory,
   resolveLogRetention,
   resolveRegion,
   saveConfig,
@@ -418,5 +419,45 @@ it("rejects unsupported log retention periods", () => {
   );
   expect(() => resolveLogRetention({ repoRoot: repo, retention: 2, persist: true })).toThrow(
     /must be one of/,
+  );
+});
+
+it("leaves Lambda memory unset when there is no override", () => {
+  expect(resolveLambdaMemory({ repoRoot: tempRepo(), persist: true })).toBeUndefined();
+});
+
+it("reuses a saved Lambda memory size", () => {
+  const repo = tempRepo();
+  saveConfig(repo, { appPrefix: "demo", lambdaMemory: 512 });
+
+  expect(resolveLambdaMemory({ repoRoot: repo, persist: true })).toBe(512);
+});
+
+it("persists an explicit Lambda memory size", () => {
+  const repo = tempRepo();
+
+  expect(resolveLambdaMemory({ repoRoot: repo, memory: 512, persist: true })).toBe(512);
+  expect(loadConfig(repo)?.lambdaMemory).toBe(512);
+});
+
+it("does not persist Lambda memory during a dry run", () => {
+  const repo = tempRepo();
+
+  resolveLambdaMemory({ repoRoot: repo, memory: 512, persist: false });
+
+  expect(loadConfig(repo)?.lambdaMemory).toBeUndefined();
+});
+
+it("rejects Lambda memory sizes outside the Lambda range", () => {
+  const repo = tempRepo();
+
+  expect(() => resolveLambdaMemory({ repoRoot: repo, memory: 127, persist: true })).toThrow(
+    /between 128 and 10240/,
+  );
+  expect(() => resolveLambdaMemory({ repoRoot: repo, memory: 10241, persist: true })).toThrow(
+    /between 128 and 10240/,
+  );
+  expect(() => resolveLambdaMemory({ repoRoot: repo, memory: 512.5, persist: true })).toThrow(
+    /whole number/,
   );
 });
