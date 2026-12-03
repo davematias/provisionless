@@ -10,6 +10,7 @@ import {
   resolveDomains,
   resolveEmailFrom,
   resolveJwtSecret,
+  resolveLambdaMemory,
   resolveLogRetention,
   resolveRegion,
 } from "../config/config.ts";
@@ -69,6 +70,11 @@ export async function deploy(options: DeployOptions): Promise<DeployResult> {
       retention: options.logRetention,
       persist: !options.dryRun,
     });
+    const lambdaMemory = resolveLambdaMemory({
+      repoRoot,
+      memory: options.lambdaMemory,
+      persist: !options.dryRun,
+    });
     const emailFrom = resolveEmailFrom({
       repoRoot,
       emailFrom: options.emailFrom,
@@ -122,6 +128,7 @@ export async function deploy(options: DeployOptions): Promise<DeployResult> {
       apiDomain: domains.apiDomain,
       hostedZone: domains.hostedZone,
       logRetention,
+      lambdaMemory,
       log,
       clients,
     };

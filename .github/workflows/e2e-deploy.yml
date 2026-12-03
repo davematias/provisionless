@@ -114,6 +114,7 @@ jobs:
             --prefix "$PREFIX" \
             --media-bucket "$PREFIX-media" \
             --no-domains \
+            --lambda-memory 512 \
             --test-user-username e2e-admin \
             --test-user-password "$password" \
             --test-user-email e2e@example.com \
