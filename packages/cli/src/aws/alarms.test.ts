@@ -448,3 +448,26 @@ it("does not touch AWS when deleting observability during a dry run", async () =
 
   expect(commands).toEqual([]);
 });
+
+it("skips queue alarms and the queue widget for API-only deployments", () => {
+  const ctx = createContext(async () => ({}));
+  const targets: ObservabilityTargets = {
+    apiId: "api123",
+    functions: [{ label: "api", name: "demo-api" }],
+    tableNames: ["demo-users"],
+  };
+
+  const names = buildAlarmDefinitions(ctx, targets).map((definition) => definition.name);
+  expect(names).not.toContain("demo-revalidation-queue-age");
+  expect(names).not.toContain("demo-revalidation-dlq-depth");
+
+  const titles = buildDashboardBody(ctx, targets).widgets.map((widget) => widget.properties.title);
+  expect(titles).toEqual([
+    "API requests and errors",
+    "API latency",
+    "Lambda invocations and errors",
+    "Lambda duration",
+    "Lambda throttles",
+    "DynamoDB throttles",
+  ]);
+});

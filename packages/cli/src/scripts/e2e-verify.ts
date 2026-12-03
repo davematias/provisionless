@@ -9,6 +9,8 @@ export interface DeploymentCheckOptions {
   adminUrl: string;
   username: string;
   password: string;
+  /** Skip the admin checks for API-only deployments. */
+  skipAdmin?: boolean;
 }
 
 export interface VerifyOptions extends DeploymentCheckOptions {
@@ -124,15 +126,22 @@ export async function verifyDeployment(options: VerifyOptions): Promise<void> {
   const request = options.fetch ?? fetch;
   await verifyOpenApi(options.apiUrl, request);
   await verifyLogin(options, request);
-  await verifyAdmin(options, request);
+  if (!options.skipAdmin) {
+    await verifyAdmin(options, request);
+  }
 }
 
 function parseArguments(argv: readonly string[]): DeploymentCheckOptions {
   const values = new Map<string, string>();
   const names = new Set(["--api-url", "--admin-url", "--username", "--password"]);
+  let skipAdmin = false;
 
-  for (let index = 0; index < argv.length; index += 2) {
+  for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
+    if (argument === "--skip-admin") {
+      skipAdmin = true;
+      continue;
+    }
     const value = argv[index + 1];
     if (!argument || !names.has(argument)) {
       throw new Error(`Unknown option "${argument ?? ""}".`);
@@ -141,18 +150,19 @@ function parseArguments(argv: readonly string[]): DeploymentCheckOptions {
       throw new Error(`${argument} requires a value.`);
     }
     values.set(argument, value);
+    index += 1;
   }
 
   const apiUrl = values.get("--api-url");
   const adminUrl = values.get("--admin-url");
   const username = values.get("--username");
   const password = values.get("--password");
-  if (!apiUrl || !adminUrl || !username || !password) {
+  if (!apiUrl || !username || !password || (!skipAdmin && !adminUrl)) {
     throw new Error(
-      "Usage: e2e-verify.js --api-url <url> --admin-url <url> --username <name> --password <password>",
+      "Usage: e2e-verify.js --api-url <url> [--admin-url <url>] --username <name> --password <password> [--skip-admin]",
     );
   }
-  return { apiUrl, adminUrl, username, password };
+  return { apiUrl, adminUrl: adminUrl ?? "", username, password, skipAdmin };
 }
 
 const invoked = process.argv[1];

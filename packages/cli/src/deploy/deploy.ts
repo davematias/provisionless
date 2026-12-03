@@ -27,7 +27,7 @@ import { seedTestUser, type TestUserCredentials } from "./seed.ts";
 
 export interface DeployResult {
   apiUrl: string;
-  adminUrl: string;
+  adminUrl?: string;
   testUser?: TestUserCredentials;
 }
 
@@ -155,8 +155,11 @@ export async function deploy(options: DeployOptions): Promise<DeployResult> {
 
     await deployMedia(ctx);
     const apiUrl = await deployApi(ctx, jwtSecret);
-    const admin = await deployAdmin(ctx, apiUrl);
-    await configureApiAuth(ctx, jwtSecret, admin.url);
+
+    const admin = options.noAdmin ? undefined : await deployAdmin(ctx, apiUrl);
+    if (admin) {
+      await configureApiAuth(ctx, jwtSecret, admin.url);
+    }
 
     const api = apiNames(appPrefix);
     const adminResources = adminNames(appPrefix, accountId);
@@ -164,23 +167,31 @@ export async function deploy(options: DeployOptions): Promise<DeployResult> {
       apiId: ctx.apiId,
       functions: [
         { label: "api", name: api.function },
-        { label: "admin-server", name: adminResources.serverFunction },
-        { label: "admin-image", name: adminResources.imageFunction },
-        { label: "admin-revalidation", name: adminResources.revalidationFunction },
+        ...(admin
+          ? [
+              { label: "admin-server", name: adminResources.serverFunction },
+              { label: "admin-image", name: adminResources.imageFunction },
+              { label: "admin-revalidation", name: adminResources.revalidationFunction },
+            ]
+          : []),
       ],
-      queueName: adminResources.revalidationQueue,
-      deadLetterQueueName: adminResources.revalidationDlq,
+      queueName: admin ? adminResources.revalidationQueue : undefined,
+      deadLetterQueueName: admin ? adminResources.revalidationDlq : undefined,
       tableNames: [
         api.usersTable,
         api.resetTokensTable,
         api.contentTypesTable,
         api.contentEntriesTable,
-        adminResources.tagCacheTable,
+        ...(admin ? [adminResources.tagCacheTable] : []),
       ],
     });
 
     log(`API URL:   ${apiUrl}`);
-    log(`Admin URL: ${admin.url}`);
+    if (admin) {
+      log(`Admin URL: ${admin.url}`);
+    } else {
+      log("skipping the admin site: API-only deployment");
+    }
 
     let testUser: TestUserCredentials | undefined;
     if (!options.dryRun) {
@@ -197,7 +208,7 @@ export async function deploy(options: DeployOptions): Promise<DeployResult> {
       log(`test user email: ${testUser.email}`);
     }
 
-    return { apiUrl, adminUrl: admin.url, testUser };
+    return { apiUrl, adminUrl: admin?.url, testUser };
   } finally {
     prompter.close();
   }
