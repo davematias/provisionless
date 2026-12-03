@@ -21,6 +21,7 @@ export const COMMAND_HELP = {
       "provisionless deploy --admin-domain admin.example.com --api-domain api.example.com --hosted-zone Z0123456789",
       "provisionless deploy --no-domains",
       "provisionless deploy --log-retention 14",
+      "provisionless deploy --lambda-memory 512",
       "provisionless deploy --api-log-level warn",
       "provisionless deploy --preflight --dry-run",
       "provisionless deploy --dry-run",

@@ -27,6 +27,8 @@ export interface DeployContext {
   apiCertificateIssued?: boolean;
   /** Days Lambda logs are retained; defaults to 30. */
   logRetention?: number;
+  /** Memory override applied to every Lambda function; defaults to each function's own size. */
+  lambdaMemory?: number;
   log: Logger;
   clients: AwsClients;
 }
@@ -45,6 +47,7 @@ export interface DeployOptions {
   hostedZone?: string;
   noDomains?: boolean;
   logRetention?: number;
+  lambdaMemory?: number;
   testUserUsername?: string;
   testUserPassword?: string;
   testUserEmail?: string;

@@ -35,6 +35,16 @@ released either; the CLI consumes it through the workspace link.
 Release pull requests run the same required checks as any other pull request. The maintainer can
 approve them or use the admin bypass to merge their own.
 
+## End-to-end release gate
+
+Release pull requests also run the `Deploy and verify` job, which deploys the upcoming CLI and its
+deploy artifacts into a dedicated AWS test account, verifies the API and admin site, and tears the
+stack down. The job waits for approval in the `e2e-deploy` environment, so an expensive run starts
+only when you approve it. Its result is reported by the required `End-to-end deploy` check, so a
+release pull request cannot merge until it passes. On other pull requests the check runs without
+deploying and reports success. See [e2e-deploy.md](e2e-deploy.md) for the account setup, credentials,
+runtime, and cost.
+
 ## Token
 
 The workflow uses `RELEASE_PLEASE_TOKEN`, a fine-grained personal access token stored as a repository
