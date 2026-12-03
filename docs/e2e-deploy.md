@@ -10,15 +10,16 @@ The workflow is `.github/workflows/e2e-deploy.yml`.
 
 ## When it runs
 
-| Trigger                                           | Behaviour                                                                                 |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Pull request from `release-please--*` (same repo) | Deploys, verifies, tears down, and reports the required check.                            |
-| Manual dispatch                                   | Same job, for a deliberate check or a retry on an allowed branch.                         |
-| Any other pull request                            | Only the gate runs; it reports success without deploying.                                 |
-| Fork pull request or another branch               | The deploy job cannot obtain AWS credentials; the environment only allows the refs below. |
+| Trigger                                           | Behaviour                                                                                                               |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Pull request from `release-please--*` (same repo) | Waits for approval in the `e2e-deploy` environment, then deploys, verifies, tears down, and reports the required check. |
+| Manual dispatch                                   | Same job, for a deliberate check or a retry on an allowed branch.                                                       |
+| Any other pull request                            | Only the gate runs; it reports success without deploying.                                                               |
+| Fork pull request or another branch               | The deploy job cannot obtain AWS credentials; the environment only allows the refs below.                               |
 
-The workflow has two jobs. `Deploy and verify` does the real work and only runs for release pull
-requests and manual dispatches. `End-to-end deploy` is the required check: it runs on every pull
+The workflow has two jobs. `Deploy and verify` does the real work, waits for approval in the
+`e2e-deploy` environment, and only runs for release pull requests and manual dispatches.
+`End-to-end deploy` is the required check: it runs on every pull
 request, passes when there is nothing to deploy, and fails when the deploy job failed or was
 cancelled. GitHub rulesets cannot require a check only for pull requests from certain branches, so
 the gate always runs rather than relying on a skipped job.
@@ -206,12 +207,20 @@ Delete that identity's access key once the role exists. The workflow never uses 
 ### GitHub environment
 
 The job runs in the `e2e-deploy` environment. Only that environment issues the OIDC credentials, and
-its branch policy limits which refs may use it:
+its branch policy limits which refs may use it. It also requires a reviewer, so a release pull
+request queues the deployment instead of starting it; approve the deployment when you are ready to
+pay for a run. Until it is approved and finishes, the required check stays pending and the release
+cannot merge.
 
 ```bash
-gh api -X PUT repos/davematias/provisionless/environments/e2e-deploy \
-  -F 'deployment_branch_policy[protected_branches]=false' \
-  -F 'deployment_branch_policy[custom_branch_policies]=true'
+reviewer_id="$(gh api users/davematias --jq .id)"
+
+gh api -X PUT repos/davematias/provisionless/environments/e2e-deploy --input - <<JSON
+{
+  "reviewers": [{ "type": "User", "id": ${reviewer_id} }],
+  "deployment_branch_policy": { "protected_branches": false, "custom_branch_policies": true }
+}
+JSON
 
 gh variable set AWS_E2E_ROLE_ARN --repo davematias/provisionless --env e2e-deploy \
   --body arn:aws:iam::<account-id>:role/provisionless-e2e

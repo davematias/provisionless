@@ -129,7 +129,6 @@ async function ensureAccessLogResourcePolicy(
   apiId: string,
 ): Promise<void> {
   const arn = logGroupArn(ctx, logGroupName);
-  const policyName = `${ctx.appPrefix}-api-access`;
   const policyDocument = JSON.stringify({
     Version: "2012-10-17",
     Statement: [
@@ -155,16 +154,15 @@ async function ensureAccessLogResourcePolicy(
       policyScope: "RESOURCE",
     }),
   );
-  const current = (existing.resourcePolicies ?? []).find(
-    (policy) => policy.policyName === policyName,
-  );
+  // A resource-scoped policy is identified by its log group, not by a caller-supplied name.
+  // CloudWatch Logs rejects requests that set both policyName and resourceArn.
+  const current = (existing.resourcePolicies ?? [])[0];
   if (current?.policyDocument === policyDocument) {
     return;
   }
 
   await ctx.clients.logs.send(
     new PutResourcePolicyCommand({
-      policyName,
       policyDocument,
       resourceArn: arn,
       // CloudWatch Logs uses null when creating a resource-scoped policy for the first time.
