@@ -38,6 +38,7 @@ export interface ProvisionlessConfig {
   alarmEmail?: string;
   apiLogLevel?: ApiLogLevel;
   logRetention?: number;
+  lambdaMemory?: number;
 }
 
 export function configPath(repoRoot: string): string {
@@ -103,6 +104,33 @@ export function resolveLogRetention(options: ResolveLogRetentionOptions): number
     updateConfig(options.repoRoot, { logRetention: retention });
   }
   return retention;
+}
+
+export interface ResolveLambdaMemoryOptions {
+  repoRoot: string;
+  memory?: number;
+  persist: boolean;
+}
+
+/**
+ * Resolves an explicit Lambda memory override shared by every deployed function. Without one, each
+ * function keeps its own default size.
+ */
+export function resolveLambdaMemory(options: ResolveLambdaMemoryOptions): number | undefined {
+  const existing = loadConfig(options.repoRoot);
+  const memory = options.memory ?? existing?.lambdaMemory;
+  if (memory === undefined) {
+    return undefined;
+  }
+  if (!Number.isInteger(memory) || memory < 128 || memory > 10240) {
+    throw new Error(
+      `Invalid Lambda memory "${memory}". Use a whole number of megabytes between 128 and 10240.`,
+    );
+  }
+  if (options.memory !== undefined && options.persist) {
+    updateConfig(options.repoRoot, { lambdaMemory: memory });
+  }
+  return memory;
 }
 
 export function resolveJwtSecret(repoRoot: string, persist: boolean): string {

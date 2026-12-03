@@ -10,35 +10,46 @@ The workflow is `.github/workflows/e2e-deploy.yml`.
 
 ## When it runs
 
-| Trigger                                           | Behaviour                                                                          |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Pull request from `release-please--*` (same repo) | Deploys, verifies, tears down, and reports the required check.                     |
-| Manual dispatch                                   | Same job, for a deliberate check or a retry on an allowed branch.                  |
-| Any other pull request                            | The job is skipped; GitHub reports a skipped job as a successful check.            |
-| Fork pull request or another branch               | The job cannot obtain AWS credentials; the environment only allows the refs below. |
+| Trigger                                           | Behaviour                                                                                                               |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Pull request from `release-please--*` (same repo) | Waits for approval in the `e2e-deploy` environment, then deploys, verifies, tears down, and reports the required check. |
+| Manual dispatch                                   | Same job, for a deliberate check or a retry on an allowed branch.                                                       |
+| Any other pull request                            | Only the gate runs; it reports success without deploying.                                                               |
+| Fork pull request or another branch               | The deploy job cannot obtain AWS credentials; the environment only allows the refs below.                               |
 
-`End-to-end deploy` is a required check in the `main checks` ruleset. Release pull requests cannot
-merge until it passes. Skipped jobs count as successful for required checks, so ordinary pull
-requests merge without running it.
+The workflow has two jobs. `Deploy and verify` does the real work, waits for approval in the
+`e2e-deploy` environment, and only runs for release pull requests and manual dispatches.
+`End-to-end deploy` is the required check: it runs on every pull
+request, passes when there is nothing to deploy, and fails when the deploy job failed or was
+cancelled. GitHub rulesets cannot require a check only for pull requests from certain branches, so
+the gate always runs rather than relying on a skipped job.
 
-## What the job does
+## What the deploy job does
 
 1. Checks out the pull request commit, installs dependencies, and builds the CLI.
 2. Builds the admin and API deploy artifacts from that commit and serves them from
    `http://127.0.0.1:8765`, so the CLI proves it can consume the releases it ships.
 3. Packs the CLI, installs the tarball in an empty temporary project, and confirms the binary runs
    outside a source checkout.
-4. Deploys into the test account with a unique `pv-e2e-<run>-<attempt>` prefix and
-   `--no-domains`, which keeps the run free of DNS and certificate setup.
-5. Verifies the deployed API serves `/openapi.json`, the seeded test user can sign in, and the
-   CloudFront admin site returns a Content-Security-Policy that allows the deployed API origin
-   plus working client assets.
+4. Deploys into the test account with a unique `pv-e2e-<run>-<attempt>` prefix,
+   `--no-domains`, and `--no-admin`, which keeps the run free of DNS, certificate, and CloudFront
+   setup.
+5. Verifies the deployed API serves `/openapi.json` and the seeded test user can sign in.
 6. Always runs `provisionless undeploy --no-keep-data --delete-logs`, then fails if any Lambda
    function or log group, S3 bucket, DynamoDB table, SQS queue, SNS topic, API Gateway API, IAM
    role, CloudFront distribution, or tagged deployment with the run prefix remains.
 
-The job has a 90-minute timeout and a per-ref concurrency group, and every run uses its own prefix,
-so overlapping runs cannot collide.
+The gate deploys the API only. AWS requires new accounts to contact support before they can create
+CloudFront distributions, which blocks the admin half of a deploy, so the job verifies the API until
+that restriction is lifted. Once the account can create CloudFront distributions, remove
+`--no-admin` and restore the admin checks (CSP, API origin, client assets).
+
+The deploy runs with `--lambda-memory 512` because new AWS accounts get a reduced Lambda memory
+quota, and the gate must work in a fresh test account. The API test does not need more. If the
+account has the standard quota, raise or drop the override.
+
+The deploy job has a 90-minute timeout and a per-ref concurrency group, and every run uses its own
+prefix, so overlapping runs cannot collide.
 
 ## One-time setup
 
@@ -80,13 +91,26 @@ dispatch, and no other branch or repository can assume it:
       "Condition": {
         "StringEquals": {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-          "token.actions.githubusercontent.com:sub": "repo:davematias/provisionless:environment:e2e-deploy"
+          "token.actions.githubusercontent.com:sub": "repo:davematias@743771/provisionless@1363276808:environment:e2e-deploy"
         }
       }
     }
   ]
 }
 ```
+
+That subject contains the owner and repository IDs because this repository uses immutable OIDC
+subject claims, which GitHub enables for newer repositories. Check the exact prefix rather than
+guessing:
+
+```bash
+gh api repos/davematias/provisionless/actions/oidc/customization/sub --jq .sub_claim_prefix
+```
+
+The `sub` is that prefix plus `:environment:e2e-deploy`. If the API reports
+`"use_immutable_subject": false`, the classic prefix is `repo:davematias/provisionless` instead.
+A mismatched subject fails with `Not authorized to perform sts:AssumeRoleWithWebIdentity`, because
+STS cannot tell which part of the condition is wrong.
 
 Create the role with a one-time administrative identity, then delete that identity's access key. The
 role itself does not need administrator access. Attach `PowerUserAccess`, which covers every service
@@ -187,12 +211,20 @@ Delete that identity's access key once the role exists. The workflow never uses 
 ### GitHub environment
 
 The job runs in the `e2e-deploy` environment. Only that environment issues the OIDC credentials, and
-its branch policy limits which refs may use it:
+its branch policy limits which refs may use it. It also requires a reviewer, so a release pull
+request queues the deployment instead of starting it; approve the deployment when you are ready to
+pay for a run. Until it is approved and finishes, the required check stays pending and the release
+cannot merge.
 
 ```bash
-gh api -X PUT repos/davematias/provisionless/environments/e2e-deploy \
-  -F 'deployment_branch_policy[protected_branches]=false' \
-  -F 'deployment_branch_policy[custom_branch_policies]=true'
+reviewer_id="$(gh api users/davematias --jq .id)"
+
+gh api -X PUT repos/davematias/provisionless/environments/e2e-deploy --input - <<JSON
+{
+  "reviewers": [{ "type": "User", "id": ${reviewer_id} }],
+  "deployment_branch_policy": { "protected_branches": false, "custom_branch_policies": true }
+}
+JSON
 
 gh variable set AWS_E2E_ROLE_ARN --repo davematias/provisionless --env e2e-deploy \
   --body arn:aws:iam::<account-id>:role/provisionless-e2e
@@ -203,11 +235,16 @@ gh api -X POST repos/davematias/provisionless/environments/e2e-deploy/deployment
   -f name=main -f type=branch
 gh api -X POST repos/davematias/provisionless/environments/e2e-deploy/deployment-branch-policies \
   -f name='release-please--*' -f type=branch
+gh api -X POST repos/davematias/provisionless/environments/e2e-deploy/deployment-branch-policies \
+  -f name='refs/pull/*/merge' -f type=branch
 ```
 
-With those policies, manual dispatches work only on `main`, and pull requests only from branches
-starting with `release-please--`. Fork pull requests never reach the environment, so they cannot
-obtain credentials. No environment secrets are needed; the role ARN and region are variables.
+For `pull_request` events, GitHub evaluates environment branch policies against
+`refs/pull/<number>/merge`, not the head branch name, so the `refs/pull/*/merge` policy is required
+or every release pull request is rejected before any step runs. The job's own `if` still limits
+execution to same-repository pull requests from branches starting with `release-please--`, and fork
+pull requests never reach the environment, so they cannot obtain credentials. No environment
+secrets are needed; the role ARN and region are variables.
 
 ### Required check
 
@@ -237,8 +274,9 @@ minutes are free for this public repository. Set a budget alert in the test acco
 ## Troubleshooting
 
 - **The job fails before deploying.** Check that `AWS_E2E_ROLE_ARN` and `AWS_E2E_REGION` are set on
-  the `e2e-deploy` environment, and that the role's trust policy uses the
-  `repo:davematias/provisionless:environment:e2e-deploy` subject.
+  the `e2e-deploy` environment, and that the role's trust policy uses the subject from
+  `gh api repos/davematias/provisionless/actions/oidc/customization/sub --jq .sub_claim_prefix`
+  followed by `:environment:e2e-deploy`.
 - **`Could not assume role` on a branch or dispatch.** The environment branch policy rejected the
   ref. Manual dispatches must target `main`; pull requests must come from `release-please--*`
   branches in this repository.
@@ -248,5 +286,10 @@ minutes are free for this public repository. Set a budget alert in the test acco
 - **Leftover resources.** The teardown step retries the leftover check for about 90 seconds, then
   fails with the resource names. Run `provisionless undeploy --prefix pv-e2e-<run>-<attempt>
 --no-keep-data --delete-logs` with the same credentials, or delete the named resources by hand.
+- **`NotSignedUp` or `SubscriptionRequiredException` on every service.** The AWS account exists but
+  its sign-up is not complete, so no service is usable yet. This is account-level, not IAM: confirm
+  the management account has a valid payment method for member accounts, complete the new account's
+  contact and email verification, and allow time for activation. A dedicated standalone account
+  usually activates immediately.
 - **CloudFront deletion is slow.** CloudFront distributions must finish disabling before they can be
   deleted. The job waits, within its timeout; do not cancel a run that is waiting on this step.

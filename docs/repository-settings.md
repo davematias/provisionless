@@ -42,17 +42,20 @@ with bypass mode `pull_request`.
 
 The names must match the job names in `.github/workflows/*.yml`. Renaming a job means updating the
 ruleset; otherwise pull requests wait forever for a check that will never report under the old name.
-`End-to-end deploy` only runs for release pull requests and manual dispatches; GitHub treats skipped
-jobs as successful checks, so ordinary pull requests are not blocked. For what each check does and
-how to run it locally, see [quality-and-security.md](quality-and-security.md) and
-[e2e-deploy.md](e2e-deploy.md).
+`End-to-end deploy` is a gate job that runs on every pull request and passes without deploying on
+ordinary ones; its deploy job only runs for release pull requests and manual dispatches, so a normal
+pull request still gets a green required check. For what each check does and how to run it locally,
+see [quality-and-security.md](quality-and-security.md) and [e2e-deploy.md](e2e-deploy.md).
 
 ### `e2e-deploy` environment
 
-The `End-to-end deploy` job runs in the `e2e-deploy` environment (Settings → Environments). It holds
-the `AWS_E2E_ROLE_ARN` and `AWS_E2E_REGION` variables and a custom branch policy that allows `main`
-and `release-please--*`. Only jobs in that environment receive the AWS OIDC credentials, so fork
-pull requests and other branches cannot deploy. See [e2e-deploy.md](e2e-deploy.md).
+The `Deploy and verify` job runs in the `e2e-deploy` environment (Settings → Environments). It holds
+the `AWS_E2E_ROLE_ARN` and `AWS_E2E_REGION` variables, a required reviewer, and a custom branch
+policy that allows `main`, `release-please--*`, and `refs/pull/*/merge` (the ref GitHub evaluates for
+`pull_request` events). The reviewer gate keeps an expensive AWS deploy from starting automatically;
+approve the deployment when a release is ready. Only jobs in that environment receive the AWS OIDC
+credentials, so fork pull requests and other branches cannot deploy. See
+[e2e-deploy.md](e2e-deploy.md).
 
 ## Security features
 
@@ -88,7 +91,7 @@ verify it with a pull request.
 
 - A direct push to `main` is rejected.
 - A pull request with a failing required check cannot merge.
-- A normal pull request shows `End-to-end deploy` as skipped and still merges.
+- A normal pull request shows `End-to-end deploy` as passed without deploying.
 - A release pull request cannot merge until `End-to-end deploy` passes.
 - A pull request without an approval is blocked for contributors; the admin can still merge their own
   through the review ruleset bypass.
