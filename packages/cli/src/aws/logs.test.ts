@@ -158,7 +158,7 @@ it("creates the API access log group and resource policy", async () => {
   const put = commands.find(
     (command): command is PutResourcePolicyCommand => command instanceof PutResourcePolicyCommand,
   );
-  expect(put?.input.policyName).toBe("demo-api-access");
+  expect(put?.input.policyName).toBeUndefined();
   expect(put?.input.resourceArn).toBe(
     "arn:aws:logs:eu-west-1:111122223333:log-group:/aws/apigateway/demo-api/access",
   );

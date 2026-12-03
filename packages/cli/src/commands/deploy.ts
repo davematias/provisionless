@@ -24,8 +24,16 @@ export function registerDeployCommand(program: Command): void {
     .option("--hosted-zone <id-or-name>", "Route 53 hosted zone for automatic DNS records")
     .option("--no-domains", "Skip custom domain configuration and deploy without domains")
     .option(
+      "--no-admin",
+      "Deploy only the API, media bucket, and users tables; skip the admin site",
+    )
+    .option(
       "--log-retention <days>",
       "Days to retain Lambda logs (default: 30; saved in .provisionless)",
+    )
+    .option(
+      "--lambda-memory <mb>",
+      "Lambda memory in MB for every deployed function (default: per-function sizes)",
     )
     .option(
       "--api-log-level <level>",
@@ -52,10 +60,12 @@ export function registerDeployCommand(program: Command): void {
         apiDomain?: string;
         hostedZone?: string;
         domains: boolean;
+        admin: boolean;
         testUserUsername?: string;
         testUserPassword?: string;
         testUserEmail?: string;
         logRetention?: string;
+        lambdaMemory?: string;
         apiLogLevel?: string;
         preflight: boolean;
         dryRun: boolean;
@@ -70,11 +80,14 @@ export function registerDeployCommand(program: Command): void {
           apiDomain: options.apiDomain,
           hostedZone: options.hostedZone,
           noDomains: options.domains === false,
+          noAdmin: options.admin === false,
           testUserUsername: options.testUserUsername,
           testUserPassword: options.testUserPassword,
           testUserEmail: options.testUserEmail,
           logRetention:
             options.logRetention === undefined ? undefined : Number(options.logRetention),
+          lambdaMemory:
+            options.lambdaMemory === undefined ? undefined : Number(options.lambdaMemory),
           apiLogLevel: options.apiLogLevel,
           preflight: options.preflight,
           dryRun: options.dryRun,

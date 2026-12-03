@@ -36,8 +36,15 @@ Options:
   without it the CLI prints the records to add yourself.
 - `--no-domains` — skip custom-domain configuration entirely and deploy without domains; useful for
   non-interactive runs (scripts and CI) when you do not want custom domains.
+- `--no-admin` — deploy only the API, media bucket, and users tables; skip the admin site,
+  CloudFront, and its Lambdas. Useful for API-only installations and for environments where
+  CloudFront is unavailable.
 - `--log-retention <days>` — days to keep Lambda logs (default `30`; saved in `.provisionless`).
   CloudWatch Logs only accepts specific values such as 1, 7, 14, 30, 60, 90, 180, and 365.
+- `--lambda-memory <mb>` — memory in megabytes applied to every deployed Lambda function (whole
+  number from 128 to 10240; saved in `.provisionless`). Without it, each function keeps its own
+  default: 1024 MB for the API, admin server, and revalidation, and 1536 MB for image optimisation.
+  New AWS accounts with reduced Lambda memory quotas need this to deploy below the account cap.
 - `--api-log-level <level>` — API request log level: `debug`, `info`, `warn`, `error`, or `silent`
   (default `info`; saved in `.provisionless`). `warn` logs 4xx and 5xx responses and `error` logs
   only 5xx responses.
