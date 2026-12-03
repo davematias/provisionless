@@ -214,11 +214,14 @@ jobs:
           }
 
           collect
-          for attempt in 1 2 3 4 5 6; do
-            if [ -z "$problems" ] && [ -z "$leftovers" ]; then
+          # CloudWatch Logs can keep returning a deleted log group for a few minutes, so retry
+          # leftovers for up to five minutes. A failed check is not eventual consistency, so stop
+          # retrying as soon as an API error appears.
+          for attempt in $(seq 1 20); do
+            if [ -z "$leftovers" ] || [ -n "$problems" ]; then
               break
             fi
-            echo "::warning::Cleanup is not verified yet; retrying in 15 seconds (attempt ${attempt}/6)."
+            echo "::warning::Resources with the ${PREFIX} prefix remain; retrying in 15 seconds (attempt ${attempt}/20)."
             sleep 15
             collect
           done
