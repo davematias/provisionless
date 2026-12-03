@@ -10,18 +10,20 @@ The workflow is `.github/workflows/e2e-deploy.yml`.
 
 ## When it runs
 
-| Trigger                                           | Behaviour                                                                          |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Pull request from `release-please--*` (same repo) | Deploys, verifies, tears down, and reports the required check.                     |
-| Manual dispatch                                   | Same job, for a deliberate check or a retry on an allowed branch.                  |
-| Any other pull request                            | The job is skipped; GitHub reports a skipped job as a successful check.            |
-| Fork pull request or another branch               | The job cannot obtain AWS credentials; the environment only allows the refs below. |
+| Trigger                                           | Behaviour                                                                                 |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Pull request from `release-please--*` (same repo) | Deploys, verifies, tears down, and reports the required check.                            |
+| Manual dispatch                                   | Same job, for a deliberate check or a retry on an allowed branch.                         |
+| Any other pull request                            | Only the gate runs; it reports success without deploying.                                 |
+| Fork pull request or another branch               | The deploy job cannot obtain AWS credentials; the environment only allows the refs below. |
 
-`End-to-end deploy` is a required check in the `main checks` ruleset. Release pull requests cannot
-merge until it passes. Skipped jobs count as successful for required checks, so ordinary pull
-requests merge without running it.
+The workflow has two jobs. `Deploy and verify` does the real work and only runs for release pull
+requests and manual dispatches. `End-to-end deploy` is the required check: it runs on every pull
+request, passes when there is nothing to deploy, and fails when the deploy job failed or was
+cancelled. GitHub rulesets cannot require a check only for pull requests from certain branches, so
+the gate always runs rather than relying on a skipped job.
 
-## What the job does
+## What the deploy job does
 
 1. Checks out the pull request commit, installs dependencies, and builds the CLI.
 2. Builds the admin and API deploy artifacts from that commit and serves them from
@@ -37,8 +39,12 @@ requests merge without running it.
    function or log group, S3 bucket, DynamoDB table, SQS queue, SNS topic, API Gateway API, IAM
    role, CloudFront distribution, or tagged deployment with the run prefix remains.
 
-The job has a 90-minute timeout and a per-ref concurrency group, and every run uses its own prefix,
-so overlapping runs cannot collide.
+The deploy runs with `--lambda-memory 512` because new AWS accounts get a reduced Lambda memory
+quota, and the gate must work in a fresh test account. Neither the verification nor the admin page
+needs more than 512 MB. If the account has the standard quota, raise or drop the override.
+
+The deploy job has a 90-minute timeout and a per-ref concurrency group, and every run uses its own
+prefix, so overlapping runs cannot collide.
 
 ## One-time setup
 
@@ -267,5 +273,10 @@ minutes are free for this public repository. Set a budget alert in the test acco
 - **Leftover resources.** The teardown step retries the leftover check for about 90 seconds, then
   fails with the resource names. Run `provisionless undeploy --prefix pv-e2e-<run>-<attempt>
 --no-keep-data --delete-logs` with the same credentials, or delete the named resources by hand.
+- **`NotSignedUp` or `SubscriptionRequiredException` on every service.** The AWS account exists but
+  its sign-up is not complete, so no service is usable yet. This is account-level, not IAM: confirm
+  the management account has a valid payment method for member accounts, complete the new account's
+  contact and email verification, and allow time for activation. A dedicated standalone account
+  usually activates immediately.
 - **CloudFront deletion is slow.** CloudFront distributions must finish disabling before they can be
   deleted. The job waits, within its timeout; do not cancel a run that is waiting on this step.
