@@ -28,6 +28,10 @@ export function registerDeployCommand(program: Command): void {
       "Days to retain Lambda logs (default: 30; saved in .provisionless)",
     )
     .option(
+      "--lambda-memory <mb>",
+      "Lambda memory in MB for every deployed function (default: per-function sizes)",
+    )
+    .option(
       "--api-log-level <level>",
       "API request log level: debug, info, warn, error, or silent (default: info)",
     )
@@ -56,6 +60,7 @@ export function registerDeployCommand(program: Command): void {
         testUserPassword?: string;
         testUserEmail?: string;
         logRetention?: string;
+        lambdaMemory?: string;
         apiLogLevel?: string;
         preflight: boolean;
         dryRun: boolean;
@@ -75,6 +80,8 @@ export function registerDeployCommand(program: Command): void {
           testUserEmail: options.testUserEmail,
           logRetention:
             options.logRetention === undefined ? undefined : Number(options.logRetention),
+          lambdaMemory:
+            options.lambdaMemory === undefined ? undefined : Number(options.lambdaMemory),
           apiLogLevel: options.apiLogLevel,
           preflight: options.preflight,
           dryRun: options.dryRun,

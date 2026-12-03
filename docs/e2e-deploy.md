@@ -37,8 +37,12 @@ requests merge without running it.
    function or log group, S3 bucket, DynamoDB table, SQS queue, SNS topic, API Gateway API, IAM
    role, CloudFront distribution, or tagged deployment with the run prefix remains.
 
-The job has a 90-minute timeout and a per-ref concurrency group, and every run uses its own prefix,
-so overlapping runs cannot collide.
+The deploy runs with `--lambda-memory 512` because new AWS accounts get a reduced Lambda memory
+quota, and the gate must work in a fresh test account. Neither the verification nor the admin page
+needs more than 512 MB. If the account has the standard quota, raise or drop the override.
+
+The deploy job has a 90-minute timeout and a per-ref concurrency group, and every run uses its own
+prefix, so overlapping runs cannot collide.
 
 ## One-time setup
 

@@ -153,3 +153,66 @@ it("tags an existing Lambda after updating it", async () => {
     Tags: deploymentTags("demo"),
   });
 });
+
+it("applies the deployment memory override to created functions", async () => {
+  const commands: unknown[] = [];
+  const active = { Configuration: { State: "Active", LastUpdateStatus: "Successful" } };
+  let calls = 0;
+  const ctx = createContext(
+    async () => ({}),
+    async (command) => {
+      commands.push(command);
+      if (command instanceof GetFunctionCommand) {
+        calls += 1;
+        return calls === 1 ? missing("ResourceNotFoundException") : active;
+      }
+      return {};
+    },
+  );
+  ctx.lambdaMemory = 512;
+
+  await deployFunction(ctx, {
+    name: "demo-admin-server",
+    roleArn: "arn:aws:iam::111122223333:role/demo-admin",
+    zip: Buffer.from("zip"),
+    handler: "index.handler",
+    description: "demo",
+    memorySize: 1536,
+  });
+
+  const create = commands.find((command) => command instanceof CreateFunctionCommand) as
+    | CreateFunctionCommand
+    | undefined;
+  expect(create?.input.MemorySize).toBe(512);
+});
+
+it("keeps the per-function memory size without an override", async () => {
+  const commands: unknown[] = [];
+  const active = { Configuration: { State: "Active", LastUpdateStatus: "Successful" } };
+  let calls = 0;
+  const ctx = createContext(
+    async () => ({}),
+    async (command) => {
+      commands.push(command);
+      if (command instanceof GetFunctionCommand) {
+        calls += 1;
+        return calls === 1 ? missing("ResourceNotFoundException") : active;
+      }
+      return {};
+    },
+  );
+
+  await deployFunction(ctx, {
+    name: "demo-admin-image",
+    roleArn: "arn:aws:iam::111122223333:role/demo-admin",
+    zip: Buffer.from("zip"),
+    handler: "index.handler",
+    description: "demo",
+    memorySize: 1536,
+  });
+
+  const create = commands.find((command) => command instanceof CreateFunctionCommand) as
+    | CreateFunctionCommand
+    | undefined;
+  expect(create?.input.MemorySize).toBe(1536);
+});
