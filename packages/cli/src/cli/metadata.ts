@@ -20,6 +20,7 @@ export const COMMAND_HELP = {
       "provisionless deploy --alarm-email ops@example.com",
       "provisionless deploy --admin-domain admin.example.com --api-domain api.example.com --hosted-zone Z0123456789",
       "provisionless deploy --no-domains",
+      "provisionless deploy --no-admin",
       "provisionless deploy --log-retention 14",
       "provisionless deploy --lambda-memory 512",
       "provisionless deploy --api-log-level warn",

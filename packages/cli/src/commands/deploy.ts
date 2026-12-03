@@ -24,6 +24,10 @@ export function registerDeployCommand(program: Command): void {
     .option("--hosted-zone <id-or-name>", "Route 53 hosted zone for automatic DNS records")
     .option("--no-domains", "Skip custom domain configuration and deploy without domains")
     .option(
+      "--no-admin",
+      "Deploy only the API, media bucket, and users tables; skip the admin site",
+    )
+    .option(
       "--log-retention <days>",
       "Days to retain Lambda logs (default: 30; saved in .provisionless)",
     )
@@ -56,6 +60,7 @@ export function registerDeployCommand(program: Command): void {
         apiDomain?: string;
         hostedZone?: string;
         domains: boolean;
+        admin: boolean;
         testUserUsername?: string;
         testUserPassword?: string;
         testUserEmail?: string;
@@ -75,6 +80,7 @@ export function registerDeployCommand(program: Command): void {
           apiDomain: options.apiDomain,
           hostedZone: options.hostedZone,
           noDomains: options.domains === false,
+          noAdmin: options.admin === false,
           testUserUsername: options.testUserUsername,
           testUserPassword: options.testUserPassword,
           testUserEmail: options.testUserEmail,

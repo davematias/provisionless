@@ -114,6 +114,7 @@ jobs:
             --prefix "$PREFIX" \
             --media-bucket "$PREFIX-media" \
             --no-domains \
+            --no-admin \
             --lambda-memory 512 \
             --test-user-username e2e-admin \
             --test-user-password "$password" \
@@ -123,16 +124,14 @@ jobs:
       - name: Verify the deployment
         run: |
           api_url="$(sed -n 's/^\[provisionless\] API URL:[[:space:]]*//p' "$RUNNER_TEMP/deploy.log" | tail -n 1)"
-          admin_url="$(sed -n 's/^\[provisionless\] Admin URL:[[:space:]]*//p' "$RUNNER_TEMP/deploy.log" | tail -n 1)"
           : "${api_url:?The deploy log does not contain the API URL}"
-          : "${admin_url:?The deploy log does not contain the admin URL}"
-          printf 'API_URL=%s\nADMIN_URL=%s\n' "$api_url" "$admin_url" >> "$GITHUB_ENV"
+          printf 'API_URL=%s\n' "$api_url" >> "$GITHUB_ENV"
 
           node packages/cli/dist/scripts/e2e-verify.js \
             --api-url "$api_url" \
-            --admin-url "$admin_url" \
             --username e2e-admin \
-            --password "$TEST_PASSWORD"
+            --password "$TEST_PASSWORD" \
+            --skip-admin
 
       - name: Tear down and check for leftovers
         if: always()
@@ -215,11 +214,14 @@ jobs:
           }
 
           collect
-          for attempt in 1 2 3 4 5 6; do
-            if [ -z "$problems" ] && [ -z "$leftovers" ]; then
+          # CloudWatch Logs can keep returning a deleted log group for a few minutes, so retry
+          # leftovers for up to five minutes. A failed check is not eventual consistency, so stop
+          # retrying as soon as an API error appears.
+          for attempt in $(seq 1 20); do
+            if [ -z "$leftovers" ] || [ -n "$problems" ]; then
               break
             fi
-            echo "::warning::Cleanup is not verified yet; retrying in 15 seconds (attempt ${attempt}/6)."
+            echo "::warning::Resources with the ${PREFIX} prefix remain; retrying in 15 seconds (attempt ${attempt}/20)."
             sleep 15
             collect
           done

@@ -36,6 +36,9 @@ Options:
   without it the CLI prints the records to add yourself.
 - `--no-domains` — skip custom-domain configuration entirely and deploy without domains; useful for
   non-interactive runs (scripts and CI) when you do not want custom domains.
+- `--no-admin` — deploy only the API, media bucket, and users tables; skip the admin site,
+  CloudFront, and its Lambdas. Useful for API-only installations and for environments where
+  CloudFront is unavailable.
 - `--log-retention <days>` — days to keep Lambda logs (default `30`; saved in `.provisionless`).
   CloudWatch Logs only accepts specific values such as 1, 7, 14, 30, 60, 90, 180, and 365.
 - `--lambda-memory <mb>` — memory in megabytes applied to every deployed Lambda function (whole

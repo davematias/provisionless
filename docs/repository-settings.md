@@ -50,10 +50,12 @@ see [quality-and-security.md](quality-and-security.md) and [e2e-deploy.md](e2e-d
 ### `e2e-deploy` environment
 
 The `Deploy and verify` job runs in the `e2e-deploy` environment (Settings → Environments). It holds
-the `AWS_E2E_ROLE_ARN` and `AWS_E2E_REGION` variables and a custom branch policy that allows `main`,
-`release-please--*`, and `refs/pull/*/merge` (the ref GitHub evaluates for `pull_request` events).
-Only jobs in that environment receive the AWS OIDC credentials, so fork pull requests and other
-branches cannot deploy. See [e2e-deploy.md](e2e-deploy.md).
+the `AWS_E2E_ROLE_ARN` and `AWS_E2E_REGION` variables, a required reviewer, and a custom branch
+policy that allows `main`, `release-please--*`, and `refs/pull/*/merge` (the ref GitHub evaluates for
+`pull_request` events). The reviewer gate keeps an expensive AWS deploy from starting automatically;
+approve the deployment when a release is ready. Only jobs in that environment receive the AWS OIDC
+credentials, so fork pull requests and other branches cannot deploy. See
+[e2e-deploy.md](e2e-deploy.md).
 
 ## Security features
 

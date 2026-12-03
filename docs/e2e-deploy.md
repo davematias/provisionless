@@ -10,15 +10,16 @@ The workflow is `.github/workflows/e2e-deploy.yml`.
 
 ## When it runs
 
-| Trigger                                           | Behaviour                                                                                 |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Pull request from `release-please--*` (same repo) | Deploys, verifies, tears down, and reports the required check.                            |
-| Manual dispatch                                   | Same job, for a deliberate check or a retry on an allowed branch.                         |
-| Any other pull request                            | Only the gate runs; it reports success without deploying.                                 |
-| Fork pull request or another branch               | The deploy job cannot obtain AWS credentials; the environment only allows the refs below. |
+| Trigger                                           | Behaviour                                                                                                               |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Pull request from `release-please--*` (same repo) | Waits for approval in the `e2e-deploy` environment, then deploys, verifies, tears down, and reports the required check. |
+| Manual dispatch                                   | Same job, for a deliberate check or a retry on an allowed branch.                                                       |
+| Any other pull request                            | Only the gate runs; it reports success without deploying.                                                               |
+| Fork pull request or another branch               | The deploy job cannot obtain AWS credentials; the environment only allows the refs below.                               |
 
-The workflow has two jobs. `Deploy and verify` does the real work and only runs for release pull
-requests and manual dispatches. `End-to-end deploy` is the required check: it runs on every pull
+The workflow has two jobs. `Deploy and verify` does the real work, waits for approval in the
+`e2e-deploy` environment, and only runs for release pull requests and manual dispatches.
+`End-to-end deploy` is the required check: it runs on every pull
 request, passes when there is nothing to deploy, and fails when the deploy job failed or was
 cancelled. GitHub rulesets cannot require a check only for pull requests from certain branches, so
 the gate always runs rather than relying on a skipped job.
@@ -30,18 +31,22 @@ the gate always runs rather than relying on a skipped job.
    `http://127.0.0.1:8765`, so the CLI proves it can consume the releases it ships.
 3. Packs the CLI, installs the tarball in an empty temporary project, and confirms the binary runs
    outside a source checkout.
-4. Deploys into the test account with a unique `pv-e2e-<run>-<attempt>` prefix and
-   `--no-domains`, which keeps the run free of DNS and certificate setup.
-5. Verifies the deployed API serves `/openapi.json`, the seeded test user can sign in, and the
-   CloudFront admin site returns a Content-Security-Policy that allows the deployed API origin
-   plus working client assets.
+4. Deploys into the test account with a unique `pv-e2e-<run>-<attempt>` prefix,
+   `--no-domains`, and `--no-admin`, which keeps the run free of DNS, certificate, and CloudFront
+   setup.
+5. Verifies the deployed API serves `/openapi.json` and the seeded test user can sign in.
 6. Always runs `provisionless undeploy --no-keep-data --delete-logs`, then fails if any Lambda
    function or log group, S3 bucket, DynamoDB table, SQS queue, SNS topic, API Gateway API, IAM
    role, CloudFront distribution, or tagged deployment with the run prefix remains.
 
+The gate deploys the API only. AWS requires new accounts to contact support before they can create
+CloudFront distributions, which blocks the admin half of a deploy, so the job verifies the API until
+that restriction is lifted. Once the account can create CloudFront distributions, remove
+`--no-admin` and restore the admin checks (CSP, API origin, client assets).
+
 The deploy runs with `--lambda-memory 512` because new AWS accounts get a reduced Lambda memory
-quota, and the gate must work in a fresh test account. Neither the verification nor the admin page
-needs more than 512 MB. If the account has the standard quota, raise or drop the override.
+quota, and the gate must work in a fresh test account. The API test does not need more. If the
+account has the standard quota, raise or drop the override.
 
 The deploy job has a 90-minute timeout and a per-ref concurrency group, and every run uses its own
 prefix, so overlapping runs cannot collide.
@@ -206,12 +211,20 @@ Delete that identity's access key once the role exists. The workflow never uses 
 ### GitHub environment
 
 The job runs in the `e2e-deploy` environment. Only that environment issues the OIDC credentials, and
-its branch policy limits which refs may use it:
+its branch policy limits which refs may use it. It also requires a reviewer, so a release pull
+request queues the deployment instead of starting it; approve the deployment when you are ready to
+pay for a run. Until it is approved and finishes, the required check stays pending and the release
+cannot merge.
 
 ```bash
-gh api -X PUT repos/davematias/provisionless/environments/e2e-deploy \
-  -F 'deployment_branch_policy[protected_branches]=false' \
-  -F 'deployment_branch_policy[custom_branch_policies]=true'
+reviewer_id="$(gh api users/davematias --jq .id)"
+
+gh api -X PUT repos/davematias/provisionless/environments/e2e-deploy --input - <<JSON
+{
+  "reviewers": [{ "type": "User", "id": ${reviewer_id} }],
+  "deployment_branch_policy": { "protected_branches": false, "custom_branch_policies": true }
+}
+JSON
 
 gh variable set AWS_E2E_ROLE_ARN --repo davematias/provisionless --env e2e-deploy \
   --body arn:aws:iam::<account-id>:role/provisionless-e2e
