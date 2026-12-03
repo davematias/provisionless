@@ -46,6 +46,8 @@ export interface DeployOptions {
   apiDomain?: string;
   hostedZone?: string;
   noDomains?: boolean;
+  /** Deploy only the API, media bucket, and tables; skip the admin site. */
+  noAdmin?: boolean;
   logRetention?: number;
   lambdaMemory?: number;
   testUserUsername?: string;

@@ -31,18 +31,22 @@ the gate always runs rather than relying on a skipped job.
    `http://127.0.0.1:8765`, so the CLI proves it can consume the releases it ships.
 3. Packs the CLI, installs the tarball in an empty temporary project, and confirms the binary runs
    outside a source checkout.
-4. Deploys into the test account with a unique `pv-e2e-<run>-<attempt>` prefix and
-   `--no-domains`, which keeps the run free of DNS and certificate setup.
-5. Verifies the deployed API serves `/openapi.json`, the seeded test user can sign in, and the
-   CloudFront admin site returns a Content-Security-Policy that allows the deployed API origin
-   plus working client assets.
+4. Deploys into the test account with a unique `pv-e2e-<run>-<attempt>` prefix,
+   `--no-domains`, and `--no-admin`, which keeps the run free of DNS, certificate, and CloudFront
+   setup.
+5. Verifies the deployed API serves `/openapi.json` and the seeded test user can sign in.
 6. Always runs `provisionless undeploy --no-keep-data --delete-logs`, then fails if any Lambda
    function or log group, S3 bucket, DynamoDB table, SQS queue, SNS topic, API Gateway API, IAM
    role, CloudFront distribution, or tagged deployment with the run prefix remains.
 
+The gate deploys the API only. AWS requires new accounts to contact support before they can create
+CloudFront distributions, which blocks the admin half of a deploy, so the job verifies the API until
+that restriction is lifted. Once the account can create CloudFront distributions, remove
+`--no-admin` and restore the admin checks (CSP, API origin, client assets).
+
 The deploy runs with `--lambda-memory 512` because new AWS accounts get a reduced Lambda memory
-quota, and the gate must work in a fresh test account. Neither the verification nor the admin page
-needs more than 512 MB. If the account has the standard quota, raise or drop the override.
+quota, and the gate must work in a fresh test account. The API test does not need more. If the
+account has the standard quota, raise or drop the override.
 
 The deploy job has a 90-minute timeout and a per-ref concurrency group, and every run uses its own
 prefix, so overlapping runs cannot collide.

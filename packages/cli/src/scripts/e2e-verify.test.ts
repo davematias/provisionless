@@ -160,3 +160,28 @@ it("runs every deployment check", async () => {
     "https://admin.example.com/_next/static/chunks/app.js",
   ]);
 });
+
+it("skips the admin checks for API-only deployments", async () => {
+  const calls: string[] = [];
+  const request: Fetch = async (url) => {
+    calls.push(url);
+    if (url.endsWith("/openapi.json")) {
+      return json({ openapi: "3.0.3", paths: { "/health": {} } });
+    }
+    return json({ user: { username: "e2e-admin" } });
+  };
+
+  await verifyDeployment({
+    apiUrl: API_URL,
+    adminUrl: ADMIN_URL,
+    username: "e2e-admin",
+    password: "secret",
+    skipAdmin: true,
+    fetch: request,
+  });
+
+  expect(calls).toEqual([
+    "https://api.example.com/openapi.json",
+    "https://api.example.com/auth/login",
+  ]);
+});
