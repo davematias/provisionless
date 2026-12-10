@@ -137,6 +137,14 @@ directory is the project root and `.provisionless` is written there.
 
 ## npm publishing
 
+### Organization and scope
+
+The MCP server publishes under the `@provisionless` npm organization. The organization must exist
+and the publishing account must be a member with write access; create it at
+<https://www.npmjs.com/org/create> and verify access after `npm login` with
+`npm org ls provisionless`. The unscoped `provisionless` CLI remains published under the personal
+account until the separate CLI migration moves it to `@provisionless/cli`.
+
 The `provisionless` CLI is published to npm by the same workflow. The `publish-npm` job runs after
 the deploy artifacts are attached and:
 
