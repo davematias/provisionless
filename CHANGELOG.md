@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.4.0](https://github.com/davematias/provisionless/compare/provisionless-monorepo-v0.3.0...provisionless-monorepo-v0.4.0) (2026-12-10)
+
+
+### Features
+
+* **api:** add structured request and access logs ([#103](https://github.com/davematias/provisionless/issues/103)) ([ed445cb](https://github.com/davematias/provisionless/commit/ed445cbcb2c144c0b73ad85adfc24cdcf089768c))
+* **api:** serve a Swagger UI page at /docs ([#128](https://github.com/davematias/provisionless/issues/128)) ([a0bc251](https://github.com/davematias/provisionless/commit/a0bc251f7518affe8f8c029e6d2bc699e889b0c9))
+* **cli:** add an API-only deploy mode ([#122](https://github.com/davematias/provisionless/issues/122)) ([a0b34f8](https://github.com/davematias/provisionless/commit/a0b34f8df7dd5d9f0aaf61bea56f155ea4dd3eb3))
+* **cli:** add deploy permission preflight ([#105](https://github.com/davematias/provisionless/issues/105)) ([11fd37f](https://github.com/davematias/provisionless/commit/11fd37fa359adc4f219b14e75cf4fa6fb91d9d12))
+* **cli:** allow overriding Lambda memory on deploy ([#120](https://github.com/davematias/provisionless/issues/120)) ([c5ea62a](https://github.com/davematias/provisionless/commit/c5ea62ad12e6d85128b13ddc311b6247ab01b194))
+* **mcp-server:** expose the API as agent tools ([#127](https://github.com/davematias/provisionless/issues/127)) ([9802ebb](https://github.com/davematias/provisionless/commit/9802ebb7b138538697ec1dd297a0ff249e7e43c0))
+
+
+### Bug Fixes
+
+* **admin:** upgrade OpenNext for Next.js 16.5 ([#133](https://github.com/davematias/provisionless/issues/133)) ([ddefed1](https://github.com/davematias/provisionless/commit/ddefed1aca81ffb0fc58543f108d85e06a8d4bf4))
+* **cli:** send CloudWatch resource policies without a policy name ([#121](https://github.com/davematias/provisionless/issues/121)) ([0a66f61](https://github.com/davematias/provisionless/commit/0a66f6119c7d872599bb80f0a4b6415972469094))
+
 ## [0.3.0](https://github.com/davematias/provisionless/compare/provisionless-monorepo-v0.2.1...provisionless-monorepo-v0.3.0) (2026-11-11)
 
 
