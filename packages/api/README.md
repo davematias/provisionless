@@ -86,8 +86,8 @@ access logs are configured separately by `provisionless deploy`.
 
 The [OpenAPI document](../../openapi.json) is the single reference for every route, parameter, and
 request and response shape, including the session-cookie security scheme
-(`provisionless_session`); `GET /openapi.json` serves the same document at runtime. Regenerate and
-verify it after changing routes:
+(`provisionless_session`); `GET /openapi.json` serves the same document at runtime, and `GET /docs`
+serves a Swagger UI that loads its assets from unpkg. Regenerate and verify it after changing routes:
 
 ```bash
 npm run openapi:generate
