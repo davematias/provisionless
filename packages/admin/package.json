@@ -20,7 +20,7 @@
     "react-dom": "19.3.0"
   },
   "devDependencies": {
-    "@opennextjs/aws": "4.2.1",
+    "@opennextjs/aws": "4.3.0",
     "@tailwindcss/postcss": "4.3.3",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.1",
