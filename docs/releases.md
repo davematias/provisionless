@@ -221,12 +221,29 @@ node packages/mcp-server/scripts/verify-package.mjs --tag mcp-server-vX.Y.Z
 
 #### First publish and authentication
 
-Trusted publishing cannot be configured before the package exists, so the first MCP release uses the
-same granular `NPM_TOKEN` as the CLI, with read/write access to the `@provisionless` scope. Recreate
-the token if the existing one only covers `provisionless`:
+Trusted publishing cannot be configured before the package exists. Bootstrap the first version by
+publishing it manually from the release tag; the interactive 2FA prompt authenticates the publish,
+so no CI token is needed:
 
 ```bash
+git fetch --tags
+git checkout mcp-server-v0.1.0
+npm ci
+npm run build --workspace=@provisionless/mcp-server
+npm publish --workspace=@provisionless/mcp-server --access public
+```
+
+The first version will not carry provenance. If that matters, set a granular `NPM_TOKEN` with
+read/write access to `@provisionless` and dispatch the workflow instead, then remove the secret:
+
+```bash
+gh secret set NPM_TOKEN --repo davematias/provisionless
 gh workflow run release-mcp.yml --ref main -f tag=mcp-server-v0.1.0
+```
+
+Verify the package:
+
+```bash
 npm view @provisionless/mcp-server version
 npx -y @provisionless/mcp-server
 ```
@@ -235,7 +252,7 @@ The last command reports that `PROVISIONLESS_API_URL` is required, which confirm
 without valid configuration. Then configure a trusted publisher at npmjs.com →
 `@provisionless/mcp-server` → Settings → Trusted publishing → GitHub Actions with user `davematias`,
 repository `provisionless`, workflow `release-mcp.yml`, and the `npm publish` action allowed. After
-that, delete the token if no package needs it, and restrict both packages to trusted publishers.
+that, delete any bootstrap token and restrict both packages to trusted publishers.
 
 ### Retrying a publish
 
