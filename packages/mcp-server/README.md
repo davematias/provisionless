@@ -15,7 +15,16 @@ bearer tokens.
 - A deployed Provisionless API.
 - A `provisionless_session` cookie from a signed-in user.
 
-## Build
+## Install
+
+```bash
+npm install -g @provisionless/mcp-server
+```
+
+This installs the `provisionless-mcp` command. You can also let an MCP host fetch it on demand with
+`npx -y @provisionless/mcp-server`.
+
+### Build from source
 
 From the repository root:
 
@@ -51,14 +60,14 @@ into logs.
 
 ## MCP client configuration
 
-Point your MCP host at the built executable and pass the two required variables:
+Point your MCP host at the npm package and pass the two required variables:
 
 ```json
 {
   "mcpServers": {
     "provisionless": {
-      "command": "node",
-      "args": ["/absolute/path/to/provisionless/packages/mcp-server/dist/index.js"],
+      "command": "npx",
+      "args": ["-y", "@provisionless/mcp-server"],
       "env": {
         "PROVISIONLESS_API_URL": "https://api.example.com",
         "PROVISIONLESS_SESSION_TOKEN": "the-cookie-value"
@@ -68,7 +77,9 @@ Point your MCP host at the built executable and pass the two required variables:
 }
 ```
 
-The exact file and key differ per host; any host that supports stdio MCP servers works.
+The exact file and key differ per host; any host that supports stdio MCP servers works. For a
+local build, use `"command": "node"` and the absolute path to
+`packages/mcp-server/dist/index.js` instead.
 
 ## Tools
 
@@ -112,6 +123,7 @@ npm test --workspace=@provisionless/mcp-server
 npm run test:integration --workspace=@provisionless/mcp-server
 npm run typecheck --workspace=@provisionless/mcp-server
 npm run lint --workspace=@provisionless/mcp-server
+node packages/mcp-server/scripts/verify-package.mjs --tag mcp-server-vX.Y.Z
 ```
 
 Unit tests cover tool generation, exclusions, request construction, cookie auth, and error mapping.

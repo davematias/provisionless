@@ -1,7 +1,6 @@
 {
   "name": "@provisionless/mcp-server",
   "version": "0.0.0",
-  "private": true,
   "description": "MCP server exposing the Provisionless API as agent tools.",
   "license": "AGPL-3.0",
   "type": "module",
@@ -13,11 +12,20 @@
   "files": [
     "dist"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/davematias/provisionless.git",
+    "directory": "packages/mcp-server"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=22.0.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "prepack": "npm run build",
     "dev": "node --experimental-strip-types src/index.ts",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",

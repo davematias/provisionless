@@ -1,0 +1,70 @@
+name: Release MCP server
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: MCP server release tag to publish (mcp-server-vX.Y.Z)
+        required: true
+        type: string
+
+concurrency:
+  group: release-mcp-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+permissions:
+  contents: read
+
+jobs:
+  publish-npm:
+    name: Publish MCP server to npm
+    if: startsWith(github.event.release.tag_name || inputs.tag, 'mcp-server-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # A release builds the tag. A manual dispatch builds the ref it runs on, so it can
+          # bootstrap or retry a tag whose trusted publisher was configured later.
+          ref: ${{ github.event_name == 'release' && env.TAG || github.ref }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Use the pinned npm
+        run: npm install -g npm@11.9.0
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the MCP server
+        run: npm run build --workspace=@provisionless/mcp-server
+
+      - name: Verify version, package metadata, and tarball contents
+        run: node packages/mcp-server/scripts/verify-package.mjs --tag "$TAG"
+
+      - name: Check that the version is not already published
+        run: |
+          version="$(node -p 'require("./packages/mcp-server/package.json").version')"
+          if npm view "@provisionless/mcp-server@${version}" version >/dev/null 2>&1; then
+            echo "::error::@provisionless/mcp-server@${version} is already published on npm."
+            exit 1
+          fi
+
+      - name: Publish to npm
+        env:
+          # The first publish of a new package uses a granular token. Once the package exists,
+          # configure a trusted publisher on npmjs.com and remove this secret to publish with OIDC.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --workspace=@provisionless/mcp-server --provenance --access public

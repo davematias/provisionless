@@ -6,22 +6,24 @@ changelog entries. Merging that pull request creates the matching tags and GitHu
 
 ## Packages
 
-The manifest covers two packages:
+The manifest covers three packages:
 
-| Path           | Package                  | Tag                             |
-| -------------- | ------------------------ | ------------------------------- |
-| `.`            | `provisionless-monorepo` | `provisionless-monorepo-vX.Y.Z` |
-| `packages/cli` | `provisionless`          | `provisionless-vX.Y.Z`          |
+| Path                  | Package                     | Tag                             |
+| --------------------- | --------------------------- | ------------------------------- |
+| `.`                   | `provisionless-monorepo`    | `provisionless-monorepo-vX.Y.Z` |
+| `packages/cli`        | `provisionless`             | `provisionless-vX.Y.Z`          |
+| `packages/mcp-server` | `@provisionless/mcp-server` | `mcp-server-vX.Y.Z`             |
 
-The root release covers the repository as a whole. The CLI release is the one npm publishing and the
-deploy artifacts use.
+The root release covers the repository as a whole. The CLI release is the one that npm publishing
+and the deploy artifacts use. The MCP server release publishes the agent tool package; its
+`component` is pinned to `mcp-server` so the tag stays short even though the package is scoped.
 
 Private workspace packages (`@provisionless/admin`, `@provisionless/api`,
 `@provisionless/design-system`, `@provisionless/tooling`, `@provisionless/website`) are deliberately
 not in the manifest, so release-please ignores them. `@provisionless/core` is internal and is not
 released either; the CLI consumes it through the workspace link.
 
-`separate-pull-requests` is disabled, so both packages share one release pull request.
+`separate-pull-requests` is disabled, so all three packages share one release pull request.
 
 ## Flow
 
@@ -135,6 +137,14 @@ directory is the project root and `.provisionless` is written there.
 
 ## npm publishing
 
+### Organization and scope
+
+The MCP server publishes under the `@provisionless` npm organization. The organization must exist
+and the publishing account must be a member with write access; create it at
+<https://www.npmjs.com/org/create> and verify access after `npm login` with
+`npm org ls provisionless`. The unscoped `provisionless` CLI remains published under the personal
+account until the separate CLI migration moves it to `@provisionless/cli`.
+
 The `provisionless` CLI is published to npm by the same workflow. The `publish-npm` job runs after
 the deploy artifacts are attached and:
 
@@ -163,8 +173,8 @@ npm run verify:package --workspace=provisionless -- --tag provisionless-vX.Y.Z
 Trusted publishing cannot be configured before the package exists, so the first publish uses a
 granular npm access token:
 
-1. Create a granular token with read/write access to `provisionless` (and 2FA bypass for CI), then
-   store it:
+1. Create a granular token with read/write access to `provisionless` and, once it exists,
+   `@provisionless/mcp-server` (and 2FA bypass for CI), then store it:
 
    ```bash
    gh secret set NPM_TOKEN --repo davematias/provisionless
@@ -190,12 +200,67 @@ Trusted publishing → GitHub Actions with user `davematias`, repository `provis
 the workflow falls back to OIDC and still generates provenance. Restricting the package to trusted
 publishers only is recommended once the switch works.
 
+### MCP server package
+
+`@provisionless/mcp-server` is published by `.github/workflows/release-mcp.yml` for
+`mcp-server-vX.Y.Z` release tags. The job:
+
+- checks that the tag matches `packages/mcp-server/package.json`;
+- confirms the package name, public access, license, and bin metadata;
+- confirms the version is not already on npm;
+- asserts the tarball contains only `dist/`, `package.json`, `README.md`, `LICENSE`, and a
+  release changelog;
+- publishes with provenance.
+
+Check the contents locally with:
+
+```bash
+npm run build --workspace=@provisionless/mcp-server
+node packages/mcp-server/scripts/verify-package.mjs --tag mcp-server-vX.Y.Z
+```
+
+#### First publish and authentication
+
+Trusted publishing cannot be configured before the package exists. Bootstrap the first version by
+publishing it manually from the release tag; the interactive 2FA prompt authenticates the publish,
+so no CI token is needed:
+
+```bash
+git fetch --tags
+git checkout mcp-server-v0.1.0
+npm ci
+npm run build --workspace=@provisionless/mcp-server
+npm publish --workspace=@provisionless/mcp-server --access public
+```
+
+The first version will not carry provenance. If that matters, set a granular `NPM_TOKEN` with
+read/write access to `@provisionless` and dispatch the workflow instead, then remove the secret:
+
+```bash
+gh secret set NPM_TOKEN --repo davematias/provisionless
+gh workflow run release-mcp.yml --ref main -f tag=mcp-server-v0.1.0
+```
+
+Verify the package:
+
+```bash
+npm view @provisionless/mcp-server version
+npx -y @provisionless/mcp-server
+```
+
+The last command reports that `PROVISIONLESS_API_URL` is required, which confirms the package starts
+without valid configuration. Then configure a trusted publisher at npmjs.com →
+`@provisionless/mcp-server` → Settings → Trusted publishing → GitHub Actions with user `davematias`,
+repository `provisionless`, workflow `release-mcp.yml`, and the `npm publish` action allowed. After
+that, delete any bootstrap token and restrict both packages to trusted publishers.
+
 ### Retrying a publish
 
-`workflow_dispatch` with a release tag rebuilds the artifacts and retries the npm publish. It builds
-from the ref it runs on (pass `--ref main`), so it can bootstrap a tag that predates packaging
-changes; the package version on that ref must still match the tag. It fails loudly when the tag,
-package version, release assets, or npm version do not match.
+`workflow_dispatch` with a release tag rebuilds the artifacts and retries the npm publish. Use
+`release-artifacts.yml` for CLI tags and `release-mcp.yml` for MCP tags. They build from the ref
+they run on (pass `--ref main`), so they can bootstrap a tag that predates packaging changes; the
+package version on that ref must still match the tag. They fail loudly when the tag, package
+version, release assets, or npm version do not match.
 
 ## Verifying a release
 
@@ -208,5 +273,8 @@ package version, release assets, or npm version do not match.
 - `sha256sum -c provisionless-vX.Y.Z-SHA256SUMS` succeeds in a directory with the two archives.
 - `npm view provisionless version` reports the released CLI version.
 - `npm install -g provisionless@X.Y.Z` then `provisionless --version` reports the released version.
+- `npm view @provisionless/mcp-server version` reports the released MCP server version.
+- `npx -y @provisionless/mcp-server` starts the server and reports missing configuration without
+  environment variables.
 - Running the released CLI outside a checkout (`npx provisionless@X.Y.Z deploy --dry-run`) reports the
   artifacts being downloaded and verified on the first run and reused on the next.

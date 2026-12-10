@@ -97,7 +97,7 @@ it("lets an admin create and copy a reset link", async () => {
       "https://admin.example.com/reset?token=token-1",
     ),
   );
-  expect(screen.getByRole("button", { name: "Copied" })).toBeDefined();
+  expect(await screen.findByRole("button", { name: "Copied" })).toBeDefined();
 });
 
 it("shows a clear error when the username does not exist", async () => {
