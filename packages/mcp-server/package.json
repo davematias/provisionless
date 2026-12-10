@@ -36,9 +36,9 @@
     "@modelcontextprotocol/sdk": "1.32.2"
   },
   "devDependencies": {
-    "@hono/node-server": "2.1.6",
+    "@hono/node-server": "2.1.11",
     "@provisionless/api": "*",
     "@provisionless/core": "*",
-    "@types/node": "26.6.1"
+    "@types/node": "26.6.11"
   }
 }
