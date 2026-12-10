@@ -72,6 +72,27 @@ it("writes a structured request log through the app", async () => {
   expect(entry).toMatchObject({ method: "GET", route: "/health", status: 200 });
 });
 
+it("serves a Swagger UI page for the API reference", async () => {
+  const app = appWith({});
+
+  const response = await app.request("/docs");
+
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toContain("text/html");
+  const body = await response.text();
+  expect(body).toContain("SwaggerUIBundle");
+  expect(body).toContain('url: "/openapi.json"');
+});
+
+it("keeps the Swagger UI page out of the OpenAPI document", async () => {
+  const app = appWith({});
+
+  const response = await app.request("/openapi.json");
+  const document = (await response.json()) as { paths: Record<string, unknown> };
+
+  expect(document.paths).not.toHaveProperty("/docs");
+});
+
 it("answers preflight for an allowed origin with credentials support", async () => {
   const app = appWith({ corsAllowOrigins: ["https://admin.test"] });
 

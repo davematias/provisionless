@@ -8,6 +8,7 @@ import { SESSION_COOKIE, type AppEnv } from "./auth/session.ts";
 import { registerContentRoutes } from "./content/routes.ts";
 import type { ContentEntryStore, ContentTypeStore } from "./content/store.ts";
 import { createRequestLogger, parseLogLevel, type LogLevel } from "./logging.ts";
+import { SWAGGER_UI_HTML } from "./openapi/docs.ts";
 import { jsonResponse } from "./openapi/helpers.ts";
 import { registerUserRoutes } from "./users/routes.ts";
 
@@ -69,6 +70,9 @@ export function createApp(deps: AppDependencies): Hono<AppEnv> {
     }),
     (c) => c.json({ status: "ok" }),
   );
+
+  app.get("/docs", (c) => c.html(SWAGGER_UI_HTML));
+
   registerAuthRoutes(app, deps);
   registerUserRoutes(app, deps);
   registerContentRoutes(app, deps);
@@ -76,7 +80,7 @@ export function createApp(deps: AppDependencies): Hono<AppEnv> {
   app.get(
     "/openapi.json",
     openAPIRouteHandler(app, {
-      exclude: ["/openapi.json"],
+      exclude: ["/openapi.json", "/docs"],
       documentation: {
         openapi: "3.0.3",
         info: {
