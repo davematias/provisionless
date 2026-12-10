@@ -4,6 +4,9 @@ import { securityHeaders } from "./src/lib/security-headers.ts";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  experimental: {
+    agentUpgrade: "security",
+  },
   transpilePackages: ["@provisionless/design-system"],
   async headers() {
     return [

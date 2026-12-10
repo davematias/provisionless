@@ -46,7 +46,8 @@ packages. Run a script for a single package with `npm run <script> --workspace=<
 
 The API (`@provisionless/api`) exposes a small Hono app. The [OpenAPI document](openapi.json) is the
 single reference for every route, parameter, and request and response shape; `GET /openapi.json`
-serves the same document at runtime. Regenerate it after changing routes:
+serves the same document at runtime, and `GET /docs` serves a Swagger UI. Regenerate it after
+changing routes:
 
 ```bash
 npm run openapi:generate  # rewrite openapi.json from the route definitions
