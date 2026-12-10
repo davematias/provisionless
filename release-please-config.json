@@ -9,6 +9,10 @@
     },
     "packages/cli": {
       "changelog-path": "CHANGELOG.md"
+    },
+    "packages/mcp-server": {
+      "component": "mcp-server",
+      "changelog-path": "CHANGELOG.md"
     }
   }
 }
