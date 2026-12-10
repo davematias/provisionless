@@ -48,8 +48,11 @@ The deploy runs with `--lambda-memory 512` because new AWS accounts get a reduce
 quota, and the gate must work in a fresh test account. The API test does not need more. If the
 account has the standard quota, raise or drop the override.
 
-The deploy job has a 90-minute timeout and a per-ref concurrency group, and every run uses its own
-prefix, so overlapping runs cannot collide.
+The deploy job has a 90-minute timeout and a per-commit concurrency group, and every run uses its
+own prefix, so overlapping runs cannot collide. Keying the group by commit SHA matters because a
+release run can wait indefinitely for approval: without the SHA, an abandoned approval on an older
+commit would hold the branch's concurrency slot and block every newer run. Reject stale deployments;
+they cannot deploy until someone approves them.
 
 ## One-time setup
 
