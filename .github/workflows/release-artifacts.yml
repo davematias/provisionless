@@ -85,7 +85,7 @@ jobs:
         run: npm ci
 
       - name: Build the CLI
-        run: npm run build --workspace=provisionless
+        run: npm run build --workspace=@provisionless/cli
 
       - name: Verify version, package contents, and release assets
         env:
@@ -93,8 +93,8 @@ jobs:
         run: |
           node packages/cli/dist/scripts/verify-package.js --tag "$TAG"
           version="$(node -p 'require("./packages/cli/package.json").version')"
-          if npm view "provisionless@${version}" version >/dev/null 2>&1; then
-            echo "::error::provisionless@${version} is already published on npm."
+          if npm view "@provisionless/cli@${version}" version >/dev/null 2>&1; then
+            echo "::error::@provisionless/cli@${version} is already published on npm."
             exit 1
           fi
           for asset in "provisionless-admin-v${version}.zip" "provisionless-api-v${version}.zip" "provisionless-v${version}-SHA256SUMS"; do
@@ -109,4 +109,4 @@ jobs:
           # The first publish of a new package uses a granular token. Once the package exists,
           # configure a trusted publisher on npmjs.com and remove this secret to publish with OIDC.
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm publish --workspace=provisionless --provenance --access public
+        run: npm publish --workspace=@provisionless/cli --provenance --access public

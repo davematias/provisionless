@@ -1,6 +1,11 @@
 import { expect, it } from "vitest";
 
-import { packageContentErrors, releaseVersionFromTag, verifyTagVersion } from "./verify-package.ts";
+import {
+  packageContentErrors,
+  packageMetadataErrors,
+  releaseVersionFromTag,
+  verifyTagVersion,
+} from "./verify-package.ts";
 
 it("extracts the version from a CLI release tag", () => {
   expect(releaseVersionFromTag("provisionless-v0.1.0")).toBe("0.1.0");
@@ -19,6 +24,41 @@ it("fails when the tag and package version differ", () => {
   expect(() => verifyTagVersion("provisionless-v0.2.0", "0.1.0")).toThrow(
     /does not match packages\/cli\/package\.json version 0\.1\.0/,
   );
+});
+
+it("accepts the scoped CLI package metadata", () => {
+  expect(
+    packageMetadataErrors({
+      name: "@provisionless/cli",
+      version: "0.3.0",
+      bin: { provisionless: "dist/index.js" },
+      publishConfig: { access: "public" },
+    }),
+  ).toEqual([]);
+});
+
+it("rejects the unscoped package name and wrong binary or access metadata", () => {
+  expect(
+    packageMetadataErrors({
+      name: "provisionless",
+      version: "0.3.0",
+      bin: { provisionless: "dist/index.js" },
+      publishConfig: { access: "public" },
+    }),
+  ).toEqual([
+    'The package name must be @provisionless/cli, got "provisionless". Refusing to publish.',
+  ]);
+  expect(
+    packageMetadataErrors({
+      name: "@provisionless/cli",
+      version: "0.3.0",
+      bin: { cli: "dist/index.js" },
+      publishConfig: { access: "restricted" },
+    }),
+  ).toEqual([
+    'The package must expose the "provisionless" binary at dist/index.js.',
+    'The package publishConfig.access must be "public".',
+  ]);
 });
 
 it("accepts a package with only runtime files", () => {

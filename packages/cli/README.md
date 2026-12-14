@@ -1,23 +1,39 @@
-# provisionless
+# @provisionless/cli
 
 Deploy the Provisionless API and admin website to AWS with a single command.
 
 ## Install
 
 ```bash
-npm install -g provisionless
+npm install -g @provisionless/cli
 provisionless --version
 ```
 
 The package is a single bundled entry point and includes everything it needs; deploy artifacts are
 downloaded and cached separately for each release.
 
+### Migrating from `provisionless`
+
+The npm package was renamed from `provisionless` to `@provisionless/cli`. The `provisionless`
+command, `provisionless-vX.Y.Z` release tags, and deploy artifact names are unchanged. If you have
+the old package installed globally, uninstall it before installing the scoped package so the
+`provisionless` binary is not left pointing at the old package:
+
+```bash
+npm uninstall -g provisionless
+npm install -g @provisionless/cli
+provisionless --version
+```
+
+The old `provisionless` package is deprecated and receives no further versions, but its last
+published version remains installable.
+
 ## Usage
 
 Deploy without installing anything globally:
 
 ```bash
-npx provisionless deploy
+npx @provisionless/cli deploy
 ```
 
 Options:
@@ -113,7 +129,7 @@ Both commands are read-only. They need permission to read resource tags and the 
 Remove everything a deployment created:
 
 ```bash
-npx provisionless undeploy
+npx @provisionless/cli undeploy
 ```
 
 The CLI reads the app prefix from `.provisionless` (or `--prefix`) and asks whether to keep data
@@ -132,9 +148,9 @@ during a teardown are reported so a later undeploy can remove them.
 ### Help
 
 ```bash
-npx provisionless help
-npx provisionless help deploy
-npx provisionless help --json
+npx @provisionless/cli help
+npx @provisionless/cli help deploy
+npx @provisionless/cli help --json
 ```
 
 Every command documents its purpose, options, examples, prerequisites, and the AWS resources it
@@ -284,7 +300,7 @@ existing resources in place.
 Deploying needs two build outputs: the admin OpenNext bundle and the API Lambda package. In a
 Provisionless source checkout the CLI builds them locally. Anywhere else it downloads the artifacts
 for its own version from the matching GitHub release, verifies their SHA-256 checksums, and caches
-them, so `npx provisionless deploy` works from an empty directory.
+them, so `npx @provisionless/cli deploy` works from an empty directory.
 
 - `PROVISIONLESS_CACHE_DIR` overrides the cache location (by default the OS user cache directory,
   for example `~/Library/Caches/provisionless` on macOS).
@@ -311,13 +327,13 @@ node --experimental-strip-types packages/cli/src/index.ts deploy --dry-run
 Or build and run the compiled entry point:
 
 ```bash
-npm run build --workspace=provisionless
+npm run build --workspace=@provisionless/cli
 node packages/cli/dist/index.js deploy
 ```
 
 ## Development
 
 ```bash
-npm run build --workspace=provisionless
-npm test --workspace=provisionless
+npm run build --workspace=@provisionless/cli
+npm test --workspace=@provisionless/cli
 ```

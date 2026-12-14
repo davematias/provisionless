@@ -1,5 +1,12 @@
 # Changelog
 
+## Migration notes
+
+The CLI npm package was renamed from `provisionless` to `@provisionless/cli`. The `provisionless`
+command, `provisionless-vX.Y.Z` release tags, and deploy artifact names are unchanged. Install or
+upgrade with `npm install -g @provisionless/cli` (or `npx @provisionless/cli`); the old
+`provisionless` package is deprecated and receives no further versions.
+
 ## [0.3.0](https://github.com/davematias/provisionless/compare/provisionless-v0.2.0...provisionless-v0.3.0) (2026-12-14)
 
 

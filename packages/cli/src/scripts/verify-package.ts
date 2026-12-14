@@ -6,6 +6,16 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 /** Prefix of the GitHub releases that carry the CLI. */
 export const RELEASE_TAG_PREFIX = "provisionless-v";
 
+/** Published npm name of the CLI package. */
+export const PACKAGE_NAME = "@provisionless/cli";
+
+export interface PackageMetadata {
+  name?: string;
+  version?: string;
+  bin?: Record<string, string>;
+  publishConfig?: { access?: string };
+}
+
 /** Files that may appear in the published npm tarball. */
 const ALLOWED_PACKAGE_FILES = new Set(["LICENSE", "README.md", "dist/index.js", "package.json"]);
 
@@ -54,14 +64,29 @@ export function packageContentErrors(files: readonly string[]): string[] {
   return errors;
 }
 
-export function readPackageVersion(root: string): string {
-  const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
-    version?: string;
-  };
-  if (!pkg.version) {
+/** Returns the problems with proposed CLI package metadata, if any. */
+export function packageMetadataErrors(metadata: PackageMetadata): string[] {
+  const errors: string[] = [];
+  if (metadata.name !== PACKAGE_NAME) {
+    errors.push(
+      `The package name must be ${PACKAGE_NAME}, got "${metadata.name ?? ""}". Refusing to publish.`,
+    );
+  }
+  if (metadata.bin?.provisionless !== "dist/index.js") {
+    errors.push('The package must expose the "provisionless" binary at dist/index.js.');
+  }
+  if (metadata.publishConfig?.access !== "public") {
+    errors.push('The package publishConfig.access must be "public".');
+  }
+  return errors;
+}
+
+export function readPackageMetadata(root: string): PackageMetadata {
+  const metadata = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as PackageMetadata;
+  if (!metadata.version) {
     throw new Error(`Could not read the version from ${join(root, "package.json")}.`);
   }
-  return pkg.version;
+  return metadata;
 }
 
 function packedFiles(root: string): string[] {
@@ -78,10 +103,16 @@ function packedFiles(root: string): string[] {
   return files;
 }
 
-/** Verifies the release tag, package version, and published file list. */
+/** Verifies the release tag, package metadata and version, and published file list. */
 export function verifyPackage(options: { root: string; tag: string }): void {
-  const version = readPackageVersion(options.root);
+  const metadata = readPackageMetadata(options.root);
+  const version = metadata.version as string;
   verifyTagVersion(options.tag, version);
+
+  const metadataErrors = packageMetadataErrors(metadata);
+  if (metadataErrors.length > 0) {
+    throw new Error(metadataErrors.join("\n"));
+  }
 
   const files = packedFiles(options.root);
   const errors = packageContentErrors(files);
@@ -89,7 +120,7 @@ export function verifyPackage(options: { root: string; tag: string }): void {
     throw new Error(errors.join("\n"));
   }
 
-  process.stdout.write(`provisionless@${version} contains: ${files.join(", ")}\n`);
+  process.stdout.write(`${PACKAGE_NAME}@${version} contains: ${files.join(", ")}\n`);
 }
 
 function parseArguments(argv: readonly string[]): { tag: string; root: string } {

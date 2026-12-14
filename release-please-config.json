@@ -8,6 +8,7 @@
       "changelog-path": "CHANGELOG.md"
     },
     "packages/cli": {
+      "component": "provisionless",
       "changelog-path": "CHANGELOG.md"
     },
     "packages/mcp-server": {
