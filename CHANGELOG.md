@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/davematias/provisionless/compare/provisionless-monorepo-v0.4.0...provisionless-monorepo-v0.5.0) (2026-12-14)
+
+
+### Features
+
+* **cli:** publish CLI as @provisionless/cli ([#137](https://github.com/davematias/provisionless/issues/137)) ([ecb432d](https://github.com/davematias/provisionless/commit/ecb432df38d4ce699addd018eee271cd907b6591))
+
 ## [0.4.0](https://github.com/davematias/provisionless/compare/provisionless-monorepo-v0.3.0...provisionless-monorepo-v0.4.0) (2026-12-14)
 
 
