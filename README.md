@@ -66,6 +66,12 @@ once and expires; a successful reset bumps the user's `passwordChangedAt`, which
 existing sessions. Reset links are emailed through SES when `EMAIL_FROM_ADDRESS` is configured and
 logged otherwise; both paths link to the admin app's `/reset` page.
 
+## Agent integration
+
+`@provisionless/mcp-server` exposes the API as MCP tools for local AI agents such as Claude Desktop,
+Cursor, and OpenAI Codex. See [docs/agents.md](docs/agents.md) for installation, client
+configuration, authentication, security, example workflows, and troubleshooting.
+
 ## Content model
 
 `@provisionless/core` provides the content model used by the API:
