@@ -58,7 +58,7 @@ function downloadFailureMessage(
   status: number | undefined,
 ): string {
   const detail = status === undefined ? "" : ` (HTTP ${status})`;
-  return `Could not download ${asset} for Provisionless ${version} from ${url}${detail}. The provisionless-v${version} GitHub release must include ${asset}. Install the matching CLI with \`npm install -g provisionless@${version}\`, or run the command from a Provisionless source checkout.`;
+  return `Could not download ${asset} for Provisionless ${version} from ${url}${detail}. The provisionless-v${version} GitHub release must include ${asset}. Install the matching CLI with \`npm install -g @provisionless/cli@${version}\`, or run the command from a Provisionless source checkout.`;
 }
 
 function integrityMessage(

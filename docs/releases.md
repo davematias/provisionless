@@ -11,12 +11,39 @@ The manifest covers three packages:
 | Path                  | Package                     | Tag                             |
 | --------------------- | --------------------------- | ------------------------------- |
 | `.`                   | `provisionless-monorepo`    | `provisionless-monorepo-vX.Y.Z` |
-| `packages/cli`        | `provisionless`             | `provisionless-vX.Y.Z`          |
+| `packages/cli`        | `@provisionless/cli`        | `provisionless-vX.Y.Z`          |
 | `packages/mcp-server` | `@provisionless/mcp-server` | `mcp-server-vX.Y.Z`             |
 
 The root release covers the repository as a whole. The CLI release is the one that npm publishing
-and the deploy artifacts use. The MCP server release publishes the agent tool package; its
-`component` is pinned to `mcp-server` so the tag stays short even though the package is scoped.
+and the deploy artifacts use; its `component` is pinned to `provisionless` so tags stay
+`provisionless-vX.Y.Z` even though the npm package is scoped. The MCP server release publishes the
+agent tool package; its `component` is pinned to `mcp-server` so the tag stays short even though the
+package is scoped.
+
+### CLI package migration
+
+The CLI npm package is `@provisionless/cli`. It was previously published as the unscoped
+`provisionless` package. npm package names are immutable, so the rename is a new package rather than
+a transfer. The old `provisionless` package is deprecated with a message pointing to
+`@provisionless/cli`, receives no further versions, and its last version remains installable.
+
+The rename does not change:
+
+- the installed command: packages still install `provisionless`;
+- the release tags (`provisionless-vX.Y.Z`);
+- the deploy artifact names (`provisionless-admin-vX.Y.Z.zip`,
+  `provisionless-api-vX.Y.Z.zip`, and `provisionless-vX.Y.Z-SHA256SUMS`);
+- existing deployments or automation that invoke `provisionless`.
+
+Install or upgrade with:
+
+```bash
+npm uninstall -g provisionless
+npm install -g @provisionless/cli
+provisionless --version
+```
+
+Or run a command without installing: `npx @provisionless/cli deploy`.
 
 Private workspace packages (`@provisionless/admin`, `@provisionless/api`,
 `@provisionless/design-system`, `@provisionless/tooling`, `@provisionless/website`) are deliberately
@@ -139,24 +166,25 @@ directory is the project root and `.provisionless` is written there.
 
 ### Organization and scope
 
-The MCP server publishes under the `@provisionless` npm organization. The organization must exist
-and the publishing account must be a member with write access; create it at
-<https://www.npmjs.com/org/create> and verify access after `npm login` with
-`npm org ls provisionless`. The unscoped `provisionless` CLI remains published under the personal
-account until the separate CLI migration moves it to `@provisionless/cli`.
+Both `@provisionless/cli` and `@provisionless/mcp-server` publish under the `@provisionless` npm
+organization. The organization must exist and the publishing account must be a member with write
+access; create it at <https://www.npmjs.com/org/create> and verify access after `npm login` with
+`npm org ls provisionless`. The old unscoped `provisionless` package is deprecated and should not be
+published to again.
 
-The `provisionless` CLI is published to npm by the same workflow. The `publish-npm` job runs after
-the deploy artifacts are attached and:
+The `@provisionless/cli` package is published to npm by the same workflow as the deploy artifacts.
+The `publish-npm` job runs after the deploy artifacts are attached and:
 
-- checks that the `provisionless-vX.Y.Z` tag matches `packages/cli/package.json`;
+- checks that the package name is `@provisionless/cli` and the `provisionless-vX.Y.Z` tag matches
+  `packages/cli/package.json`;
 - confirms the release carries both archives and the checksum file;
 - confirms the version is not already on npm;
 - asserts the tarball contains only runtime files;
-- publishes with provenance.
+- publishes with provenance and public access.
 
 ### Package contents
 
-`npm run build --workspace=provisionless` bundles the CLI with esbuild and inlines
+`npm run build --workspace=@provisionless/cli` bundles the CLI with esbuild and inlines
 `@provisionless/core`, so the published package has no dependency on that unpublished workspace
 package. Only `dist/index.js` is published, alongside the automatically included `package.json`,
 `README.md`, and a generated copy of the repository `LICENSE`. The release-artifact and
@@ -164,41 +192,64 @@ package-verification scripts stay in `dist` for CI but are excluded from the tar
 contents locally with:
 
 ```bash
-npm run build --workspace=provisionless
-npm run verify:package --workspace=provisionless -- --tag provisionless-vX.Y.Z
+npm run build --workspace=@provisionless/cli
+npm run verify:package --workspace=@provisionless/cli -- --tag provisionless-vX.Y.Z
 ```
 
 ### First publish and authentication
 
-Trusted publishing cannot be configured before the package exists, so the first publish uses a
-granular npm access token:
+Trusted publishing cannot be configured before the package exists, so a new package name needs a
+bootstrap publish. The original `provisionless` package was bootstrapped with a granular npm access
+token and then switched to OIDC; use the same flow for `@provisionless/cli`:
 
-1. Create a granular token with read/write access to `provisionless` and, once it exists,
-   `@provisionless/mcp-server` (and 2FA bypass for CI), then store it:
+1. Create a granular token with read/write access to the `@provisionless` scope (including
+   `@provisionless/cli`, and `@provisionless/mcp-server` if it still uses the token) plus 2FA
+   bypass for CI, then store it:
 
    ```bash
    gh secret set NPM_TOKEN --repo davematias/provisionless
    ```
 
-2. Run the workflow for the existing release:
+2. Dispatch the workflow from `main` for a CLI release tag whose version matches
+   `packages/cli/package.json`. The workflow builds the ref it runs on, so an existing
+   `provisionless-vX.Y.Z` release can bootstrap the scoped package without a new release:
 
    ```bash
-   gh workflow run release-artifacts.yml --ref main -f tag=provisionless-v0.1.0
+   gh workflow run release-artifacts.yml --ref main -f tag=provisionless-vX.Y.Z
    ```
 
 3. Verify the published package:
 
    ```bash
-   npm view provisionless version
-   npm install -g provisionless@0.1.0
+   npm view @provisionless/cli version
+   npm install -g @provisionless/cli@X.Y.Z
    provisionless --version
    ```
 
-Once the package exists, configure a trusted publisher at npmjs.com → `provisionless` → Settings →
-Trusted publishing → GitHub Actions with user `davematias`, repository `provisionless`, workflow
-`release-artifacts.yml`, and the `npm publish` action allowed. Then delete the `NPM_TOKEN` secret;
-the workflow falls back to OIDC and still generates provenance. Restricting the package to trusted
-publishers only is recommended once the switch works.
+Once the package exists, configure a trusted publisher at npmjs.com → `@provisionless/cli` →
+Settings → Trusted publishing → GitHub Actions with user `davematias`, repository `provisionless`,
+workflow `release-artifacts.yml`, and the `npm publish` action allowed. Then delete the `NPM_TOKEN`
+secret; the workflow falls back to OIDC and still generates provenance. Restricting the package to
+trusted publishers only is recommended once the switch works.
+
+Alternatively, publish the first version manually from the matching commit with
+`npm publish --workspace=@provisionless/cli --access public` (the interactive 2FA prompt
+authenticates the publish), then configure the trusted publisher. The first manual publish does not
+carry provenance.
+
+### Deprecating the old package
+
+After `@provisionless/cli` is published and using trusted publishing, deprecate the old package and
+remove its trusted publisher at npmjs.com → `provisionless` → Settings → Trusted publishing. Do not
+unpublish it; keep its last version installable so existing locks still resolve, with a deprecation
+warning pointing at the new name:
+
+```bash
+npm deprecate provisionless@">=0.0.0" "Moved to @provisionless/cli. Install @provisionless/cli; the provisionless command is unchanged."
+```
+
+No further versions are published to `provisionless`, and the release workflow only targets
+`@provisionless/cli`.
 
 ### MCP server package
 
@@ -271,10 +322,13 @@ version, release assets, or npm version do not match.
 - `gh run list --workflow "Release artifacts"` shows the artifact job for the CLI release.
 - `gh release view provisionless-vX.Y.Z` lists the admin archive, API archive, and checksum file.
 - `sha256sum -c provisionless-vX.Y.Z-SHA256SUMS` succeeds in a directory with the two archives.
-- `npm view provisionless version` reports the released CLI version.
-- `npm install -g provisionless@X.Y.Z` then `provisionless --version` reports the released version.
+- `npm view @provisionless/cli version` reports the released CLI version.
+- `npm install -g @provisionless/cli@X.Y.Z` then `provisionless --version` reports the released
+  version.
+- `npm view provisionless deprecated` reports the migration message pointing to
+  `@provisionless/cli`.
 - `npm view @provisionless/mcp-server version` reports the released MCP server version.
 - `npx -y @provisionless/mcp-server` starts the server and reports missing configuration without
   environment variables.
-- Running the released CLI outside a checkout (`npx provisionless@X.Y.Z deploy --dry-run`) reports the
-  artifacts being downloaded and verified on the first run and reused on the next.
+- Running the released CLI outside a checkout (`npx @provisionless/cli@X.Y.Z deploy --dry-run`)
+  reports the artifacts being downloaded and verified on the first run and reused on the next.

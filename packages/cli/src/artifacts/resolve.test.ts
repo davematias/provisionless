@@ -218,6 +218,7 @@ it("names the expected version and asset when a release asset is missing", async
     expect(error.message).toContain(fixture.assets.admin);
     expect(error.message).toContain(`Provisionless ${VERSION}`);
     expect(error.message).toContain(fixture.assets.tag);
+    expect(error.message).toContain(`npm install -g @provisionless/cli@${VERSION}`);
     expect(error.message).toContain("HTTP 404");
   } finally {
     await served.close();
