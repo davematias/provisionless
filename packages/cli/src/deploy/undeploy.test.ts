@@ -374,6 +374,14 @@ it("deletes the users and reset token tables when the data is removed", async ()
     "/aws/lambda/demo-admin-revalidation",
     "/aws/apigateway/demo-api/access",
   ]);
+
+  const logDeleteIndexes = records.flatMap((command, index) =>
+    command instanceof DeleteLogGroupCommand ? [index] : [],
+  );
+  const lastTableDeleteIndex = records.findLastIndex(
+    (command) => command instanceof DeleteTableCommand,
+  );
+  expect(Math.min(...logDeleteIndexes)).toBeGreaterThan(lastTableDeleteIndex);
 });
 
 it("keeps log groups by default on a real teardown", async () => {

@@ -286,8 +286,9 @@ minutes are free for this public repository. Set a budget alert in the test acco
 - **Artifact download failures.** The job serves the freshly built assets from localhost and points
   `PROVISIONLESS_RELEASE_BASE_URL` at that server. Look for the artifact build step output and the
   local server log.
-- **Leftover resources.** The teardown step retries the leftover check for about 90 seconds, then
-  fails with the resource names. Run `provisionless undeploy --prefix pv-e2e-<run>-<attempt>
+- **Leftover resources.** The teardown step retries the leftover check for up to ten minutes, then
+  fails with the resource names. CloudWatch Logs can lag after a deletion; undeploy also deletes
+  Lambda log groups last so a late log event cannot recreate one. Run `provisionless undeploy --prefix pv-e2e-<run>-<attempt>
 --no-keep-data --delete-logs` with the same credentials, or delete the named resources by hand.
 - **`NotSignedUp` or `SubscriptionRequiredException` on every service.** The AWS account exists but
   its sign-up is not complete, so no service is usable yet. This is account-level, not IAM: confirm

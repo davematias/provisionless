@@ -471,17 +471,8 @@ export async function teardown(
   await deleteLambda(ctx, names.imageFunction);
   await deleteLambda(ctx, names.serverFunction);
   await deleteLambda(ctx, api.function);
-  if (deleteLogs) {
-    await deleteLogGroup(ctx, api.function);
-    await deleteLogGroup(ctx, names.serverFunction);
-    await deleteLogGroup(ctx, names.imageFunction);
-    await deleteLogGroup(ctx, names.revalidationFunction);
-  } else {
-    ctx.log("keeping Lambda CloudWatch log groups for this deployment");
-  }
   await deleteApiCustomDomain(ctx);
   await deleteHttpApi(ctx, api.api);
-  await deleteLogGroupNamed(ctx, api.accessLogGroup);
   await deleteQueue(ctx, names.revalidationQueue);
   await deleteQueue(ctx, names.revalidationDlq);
   await deleteObservability(ctx);
@@ -506,6 +497,18 @@ export async function teardown(
   await deleteRole(ctx, names.role, names.distributionComment);
   await deleteRoute53DomainRecords(ctx);
   await deleteAcmCertificates(ctx);
+
+  // Delete log groups last: Lambda log delivery is asynchronous, so deleting the group right
+  // after DeleteFunction lets a late log event recreate it and leave it behind.
+  if (deleteLogs) {
+    await deleteLogGroup(ctx, api.function);
+    await deleteLogGroup(ctx, names.serverFunction);
+    await deleteLogGroup(ctx, names.imageFunction);
+    await deleteLogGroup(ctx, names.revalidationFunction);
+  } else {
+    ctx.log("keeping Lambda CloudWatch log groups for this deployment");
+  }
+  await deleteLogGroupNamed(ctx, api.accessLogGroup);
 }
 
 export async function undeploy(options: UndeployOptions): Promise<void> {
