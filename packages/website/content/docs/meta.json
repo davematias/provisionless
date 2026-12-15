@@ -1,4 +1,5 @@
 {
   "title": "Documentation",
+  "description": "Guides for deploying Provisionless, using the Content API, and connecting AI agents.",
   "pages": ["index", "getting-started", "content-api", "agents"]
 }
