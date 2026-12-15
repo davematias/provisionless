@@ -78,8 +78,7 @@ export function writeFileAtomic(path: string, contents: Uint8Array | string): vo
   const temporary = `${path}.${process.pid}.${Date.now()}.tmp`;
   // This download sink is intentional: paths come from the CLI cache directory and fixed release
   // asset names, and archives are SHA-256 verified before they are written.
-  // codeql[js/http-to-file-access]
-  writeFileSync(temporary, contents);
+  writeFileSync(temporary, contents); // lgtm[js/http-to-file-access]
   renameSync(temporary, path);
 }
 
