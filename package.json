@@ -14,6 +14,8 @@
   ],
   "scripts": {
     "build": "turbo run build",
+    "website:deploy": "npm run deploy:aws --workspace=@provisionless/website --",
+    "website:verify": "npm run verify:aws --workspace=@provisionless/website --",
     "audit": "npm run audit --workspace=@provisionless/tooling",
     "brand:export": "node brand/export.mjs",
     "openapi:generate": "npm run build --workspace=@provisionless/core && npm run openapi:generate --workspace=@provisionless/api",

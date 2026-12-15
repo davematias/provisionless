@@ -42,6 +42,14 @@ Tasks are orchestrated with [Turborepo](turbo.json); each command above fans out
 packages. Run a script for a single package with `npm run <script> --workspace=<package-name>`, e.g.
 `npm run build --workspace=@provisionless/api`.
 
+## Marketing website deployment
+
+The public marketing and documentation website (`@provisionless/website`) is deployed separately
+from the CLI stack with OpenNext on AWS Lambda, S3, CloudFront, ACM, and Cloudflare DNS. It is
+parameterized by domain, canonical host, and AWS account/region and runs manually from `main` via
+the `Deploy website` workflow. See [docs/website-deployment.md](docs/website-deployment.md) for
+setup, commands, verification, and rollback.
+
 ## API reference
 
 The API (`@provisionless/api`) exposes a small Hono app. The [OpenAPI document](openapi.json) is the
