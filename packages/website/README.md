@@ -70,19 +70,25 @@ npm run build --workspace=@provisionless/website
 Deployment of the website is **not** managed by the `provisionless` CLI; it is done separately
 (manually or from CI) so the marketing site can ship independently of the API and admin.
 
-The site is packaged for Lambda with [OpenNext](https://opennext.js.org/aws):
+The site is packaged for Lambda with [OpenNext](https://opennext.js.org/aws) and deployed by the
+infrastructure script under `infra/`, which provisions the Lambda functions, S3 assets, DynamoDB tag
+cache, SQS revalidation queue, CloudFront distribution, ACM certificate, and Cloudflare DNS records
+behind the site.
 
 ```bash
 NEXT_PUBLIC_SITE_URL=https://provisionless.dev npm run build:lambda --workspace=@provisionless/website
+npm run deploy:aws --workspace=@provisionless/website -- \
+  --domain provisionless.dev --canonical-host provisionless.dev --region us-east-1 --skip-build
 ```
 
-This produces `.open-next/` (server functions and static assets) which can be deployed behind a
-CloudFront distribution backed by the OpenNext Lambda function and an S3 bucket for the static
-assets — the same shape the CLI uses for the admin site, but managed by the website's own
-infrastructure.
+The deployment is parameterized by domain, canonical host, and AWS account/region, and the
+`Deploy website` workflow runs it manually from `main`. See
+[docs/website-deployment.md](../../docs/website-deployment.md) for AWS and Cloudflare prerequisites,
+environment variables, dry-run and live verification commands, and retry/rollback guidance.
 
 ### Domain configuration
 
-Pass the deployment domain through the `NEXT_PUBLIC_SITE_URL` build variable above, and configure
-your infrastructure (CloudFront alternate domain name + ACM certificate) with the same domain. The
-two must match so canonical URLs resolve to the deployed site.
+`--domain` and `--canonical-host` control the Cloudflare zone, ACM certificate hosts, CloudFront
+aliases, and the `NEXT_PUBLIC_SITE_URL` build value. The alternate host (`<domain>` or
+`www.<domain>`) is redirected to the canonical host automatically; the two must match so canonical
+URLs resolve to the deployed site.

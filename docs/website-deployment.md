@@ -1,0 +1,279 @@
+# Website deployment
+
+The marketing and documentation site (`packages/website`, `@provisionless/website`) is deployed
+separately from the Provisionless CLI-managed stack: the CLI ships the API and admin app, while the
+website has its own repeatable AWS infrastructure and Cloudflare DNS. This lets the public site ship
+independently of the product packages.
+
+The deployment is a small TypeScript program under `packages/website/infra/` that uses the AWS SDK.
+It builds the site with [OpenNext](https://opennext.js.org/aws) and provisions the same shape as the
+admin site: a Lambda Function URL origin and S3 static assets behind CloudFront, with ACM and
+Cloudflare DNS wired in.
+
+## What gets provisioned
+
+All resources are tagged `provisionless:managed=true` and `provisionless:app=provisionless-website`.
+
+| Resource                | Name                                                                                                | Notes                                                                                            |
+| ----------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| S3 assets bucket        | `provisionless-website-assets-<account-id>`                                                         | Static assets under `_assets/`, OpenNext cache under `_cache/`                                   |
+| Lambda role             | `provisionless-website-lambda-role`                                                                 | Basic execution plus S3, DynamoDB, SQS, and invalidation access                                  |
+| Lambda functions        | `provisionless-website-server`, `provisionless-website-image`, `provisionless-website-revalidation` | arm64, Node.js 22, IAM-authenticated Function URLs                                               |
+| DynamoDB tag cache      | `provisionless-website-tag-cache`                                                                   | OpenNext tag cache with the `revalidate` index                                                   |
+| SQS FIFO queues         | `provisionless-website-revalidation.fifo`, `provisionless-website-revalidation-dlq.fifo`            | Revalidation queue with DLQ after 5 receives                                                     |
+| ACM certificate         | requested in `us-east-1` for the canonical and alternate hosts                                      | DNS-validated through Cloudflare; reused on later deploys                                        |
+| CloudFront function     | `provisionless-website-redirect`                                                                    | 301 from the alternate host to the canonical host                                                |
+| CloudFront distribution | comment `provisionless-website`                                                                     | Aliases for both hosts, OpenNext cache behaviors, ACM certificate, security headers from Next.js |
+| Cloudflare DNS          | CNAMEs for the canonical and alternate hosts                                                        | DNS-only (proxying off) pointing at the CloudFront domain                                        |
+
+The deploy also writes the ACM validation CNAMEs to Cloudflare and waits for the certificate to be
+issued and the distribution to reach `Deployed`.
+
+## Parameters
+
+The deploy is parameterized by domain, canonical host, AWS account, and AWS region.
+
+| Option                      | Environment fallback               | Purpose                                                                                                      |
+| --------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `--domain <host>`           | `WEBSITE_DOMAIN`                   | Domain and Cloudflare zone, e.g. `provisionless.dev`                                                         |
+| `--canonical-host <host>`   | `WEBSITE_CANONICAL_HOST`           | Host that serves the site: `<domain>` or `www.<domain>`; defaults to the domain                              |
+| `--region <region>`         | `AWS_REGION`, `WEBSITE_AWS_REGION` | Region for Lambda, S3, DynamoDB, and SQS; defaults to `us-east-1`. CloudFront and ACM always use `us-east-1` |
+| `--account-id <id>`         | `WEBSITE_AWS_ACCOUNT_ID`           | Optional guard: deploy fails if the AWS credentials belong to a different account                            |
+| `--cloudflare-zone-id <id>` | `CLOUDFLARE_ZONE_ID`               | Optional zone id; looked up from the domain using the token when omitted                                     |
+| `--dry-run`                 | —                                  | Print the plan without changing AWS or DNS; needs no credentials                                             |
+| `--skip-build`              | —                                  | Deploy using the existing `packages/website/.open-next` output                                               |
+
+The alternate host is derived automatically: an apex canonical host redirects `www.<domain>`, and a
+`www.<domain>` canonical host redirects the apex. The build receives
+`NEXT_PUBLIC_SITE_URL=https://<canonical-host>` so canonical URLs and metadata match the deployment.
+
+## One-time AWS setup
+
+The workflow authenticates to AWS with GitHub OIDC; there are no AWS access keys in the repository.
+If the account already has the GitHub OIDC provider from the end-to-end deploy setup, reuse it.
+Otherwise create it once per account:
+
+```bash
+aws iam create-open-id-connect-provider \
+  --url https://token.actions.githubusercontent.com \
+  --client-id-list sts.amazonaws.com \
+  --thumbprint-list 6938fd4d98bab03faadb97b34396831e3780aea1
+```
+
+Create the website deploy role with the `main` branch subject for this repository. This repository
+uses immutable OIDC subject claims; check the prefix rather than guessing:
+
+```bash
+gh api repos/davematias/provisionless/actions/oidc/customization/sub --jq .sub_claim_prefix
+# repo:davematias@743771/provisionless@1363276808
+```
+
+`trust-policy.json` (replace `<account-id>` and use the prefix reported above; if the API reports
+`"use_immutable_subject": false`, use `repo:davematias/provisionless` instead):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "Federated": "arn:aws:iam::<account-id>:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+        "StringEquals": {
+          "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+          "token.actions.githubusercontent.com:sub": "repo:davematias@743771/provisionless@1363276808:ref:refs/heads/main"
+        }
+      }
+    }
+  ]
+}
+```
+
+Attach `PowerUserAccess` (it covers CloudFront, ACM, Lambda, S3, DynamoDB, SQS, and STS), then add
+the inline policy for the narrow IAM operations the deploy performs — creating and maintaining only
+`provisionless-website-lambda-role` and passing it to Lambda:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ManageWebsiteLambdaRole",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetRole",
+        "iam:CreateRole",
+        "iam:TagRole",
+        "iam:AttachRolePolicy",
+        "iam:PutRolePolicy"
+      ],
+      "Resource": "arn:aws:iam::<account-id>:role/provisionless-website-lambda-role"
+    },
+    {
+      "Sid": "PassWebsiteLambdaRoleToLambda",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::<account-id>:role/provisionless-website-lambda-role",
+      "Condition": {
+        "StringEquals": { "iam:PassedToService": "lambda.amazonaws.com" }
+      }
+    }
+  ]
+}
+```
+
+```bash
+aws iam create-role \
+  --role-name provisionless-website-deploy \
+  --assume-role-policy-document file://trust-policy.json
+aws iam attach-role-policy \
+  --role-name provisionless-website-deploy \
+  --policy-arn arn:aws:iam::aws:policy/PowerUserAccess
+aws iam put-role-policy \
+  --role-name provisionless-website-deploy \
+  --policy-name website-deploy \
+  --policy-document file://website-deploy-policy.json
+```
+
+The deploy creates real resources that stay in the account; there is no teardown command. Choose the
+production AWS account and region deliberately and attach a budget alert.
+
+## Domain, DNS, and certificate
+
+1. Buy the domain through Cloudflare Registrar (or point an existing domain's nameservers at
+   Cloudflare) so `provisionless.dev` is an **Active** zone in Cloudflare.
+2. Remove any parking A/AAAA/CNAME records on the apex or `www` that conflict with the site; the
+   deploy replaces conflicting A/AAAA/CNAME records on the canonical and alternate hosts.
+3. Create a Cloudflare API token at **My Profile → API Tokens → Create Custom Token** with:
+   - **Zone → Zone → Read**
+   - **Zone → DNS → Edit**
+   - Zone Resources: include only the `provisionless.dev` zone.
+4. Store the token as the repository secret (it is never committed):
+
+   ```bash
+   gh secret set CLOUDFLARE_API_TOKEN --repo davematias/provisionless
+   ```
+
+5. Configure the repository variables:
+
+   ```bash
+   gh variable set WEBSITE_DOMAIN --repo davematias/provisionless --body provisionless.dev
+   gh variable set WEBSITE_CANONICAL_HOST --repo davematias/provisionless --body provisionless.dev
+   gh variable set WEBSITE_AWS_REGION --repo davematias/provisionless --body us-east-1
+   gh variable set WEBSITE_AWS_ROLE_ARN --repo davematias/provisionless \
+     --body arn:aws:iam::<account-id>:role/provisionless-website-deploy
+   ```
+
+The deploy requests an ACM certificate in `us-east-1` covering the canonical and alternate hosts,
+writes the validation CNAMEs to Cloudflare, waits for issuance, then creates the CloudFront
+distribution and points both hosts at it with DNS-only (grey cloud) CNAME records. Proxying stays
+off so CloudFront handles TLS and the canonical-host redirect.
+
+Only the apex and `www` (or `www` and apex) are managed by this deployment. Other subdomains — for
+example an API, admin app, or personal site on the same domain — are separate deployments: point
+them at their own CloudFront distribution or API Gateway custom domain using DNS-only records and
+their own ACM certificates.
+
+### Supplying the domain later
+
+No code changes are needed if the domain changes or is purchased later: set `WEBSITE_DOMAIN`,
+`WEBSITE_CANONICAL_HOST`, and (if needed) `WEBSITE_AWS_REGION` to the new values, then run the
+workflow. The site is rebuilt with the new `NEXT_PUBLIC_SITE_URL`, a certificate is requested for the
+new hosts, and Cloudflare records are upserted in the new zone. The old zone's records and
+certificate are not deleted automatically.
+
+## Deploying
+
+### From GitHub Actions (recommended)
+
+Workflow: `.github/workflows/deploy-website.yml`.
+
+1. Go to **Actions → Deploy website → Run workflow**.
+2. Choose the **main** branch. The job refuses to deploy from any other branch.
+3. Optionally override `domain`, `canonical_host`, or `region` for this run; empty inputs fall back
+   to the `WEBSITE_*` repository variables.
+
+The job validates the configuration, installs dependencies, assumes `WEBSITE_AWS_ROLE_ARN` through
+OIDC, builds the OpenNext bundle with `NEXT_PUBLIC_SITE_URL=https://<canonical-host>`, deploys the
+site, and runs the live verification. It only runs on `workflow_dispatch`; it never runs on pull
+requests or forks, so the Cloudflare token is not exposed to untrusted code. To roll back, revert the
+change on `main` and run the workflow again.
+
+### Manually from a checkout
+
+Configure AWS credentials with permission to deploy into the target account (for example
+`AWS_PROFILE`), export `CLOUDFLARE_API_TOKEN`, and from the repository root:
+
+```bash
+npm ci
+npm run website:deploy -- \
+  --domain provisionless.dev \
+  --canonical-host provisionless.dev \
+  --region us-east-1
+```
+
+The script builds the site with `NEXT_PUBLIC_SITE_URL=https://<canonical-host>` before deploying
+unless `--skip-build` is passed. To build and deploy as separate steps:
+
+```bash
+NEXT_PUBLIC_SITE_URL=https://provisionless.dev npm run build:lambda --workspace=@provisionless/website
+npm run website:deploy -- \
+  --domain provisionless.dev --canonical-host provisionless.dev --region us-east-1 --skip-build
+```
+
+The account id is resolved from the AWS credentials; pass `--account-id <id>` to assert the expected
+account, and `--cloudflare-zone-id <id>` to skip the zone lookup.
+
+## Verification
+
+A local dry-run builds the expected resource plan from the OpenNext manifest without calling AWS or
+Cloudflare:
+
+```bash
+npm run build:lambda --workspace=@provisionless/website
+npm run website:deploy -- \
+  --domain provisionless.dev --canonical-host provisionless.dev --region us-east-1 \
+  --account-id 123456789012 --dry-run --skip-build
+```
+
+Live verification checks over HTTPS that:
+
+- `/`, `/docs`, `/docs/getting-started`, and `/api/search?query=serverless` return `200` with a
+  non-empty body (and JSON for search),
+- every response carries the security headers configured in `packages/website/src/lib/security-headers.ts`
+  (`Content-Security-Policy`, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`,
+  `Strict-Transport-Security`, `Permissions-Policy`),
+- `https://www.<domain>/` and `https://www.<domain>/docs?from=alternate` return a `301` to the same
+  path and query on the canonical host.
+
+```bash
+npm run website:verify -- \
+  --domain provisionless.dev --canonical-host provisionless.dev --wait-seconds 180
+```
+
+The deploy workflow runs the same checks after deploying. `--wait-seconds` retries failed checks for
+DNS/edge propagation after a fresh distribution. To verify a local server instead, pass
+`--url http://localhost:3000` (the alternate-host redirect checks are skipped unless a domain is
+also given).
+
+## Retry and rollback
+
+The deployment is idempotent and safe to re-run:
+
+- Existing buckets, roles, DynamoDB tables, queues, and CloudFront functions/distributions are
+  reused and updated in place; the CloudFront distribution is matched by its `provisionless-website`
+  comment.
+- An issued or pending ACM certificate for the same host pair is reused and its validation records
+  are re-applied. If certificate validation or a distribution update is still in progress, re-run the
+  workflow or command; it continues from the existing resources.
+- Cloudflare records are upserted by host, so repeated runs do not create duplicates.
+- If a run fails partway through, fix the reported error (permissions, token scope, conflicting DNS
+  records) and run it again. Nothing needs to be cleaned up first.
+
+To roll back, revert the offending commit on `main` (or check out the previous good commit locally)
+and run the deploy again. Lambda code, static assets, and the distribution configuration are updated
+in place; the previous deployment stays live until the update completes. Old hashed static assets in
+S3 remain in the bucket but are unreferenced by the new build.

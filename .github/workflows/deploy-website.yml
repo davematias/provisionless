@@ -1,0 +1,89 @@
+name: Deploy website
+
+on:
+  workflow_dispatch:
+    inputs:
+      domain:
+        description: Domain / Cloudflare zone (defaults to WEBSITE_DOMAIN variable)
+        required: false
+        default: ""
+      canonical_host:
+        description: Canonical host, domain or www.domain (defaults to WEBSITE_CANONICAL_HOST variable)
+        required: false
+        default: ""
+      region:
+        description: AWS region (defaults to WEBSITE_AWS_REGION variable)
+        required: false
+        default: ""
+
+concurrency:
+  group: deploy-website
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy website
+    # Website deploys are manual and only run from main. A dispatch from another branch cannot
+    # obtain the AWS OIDC role.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      DOMAIN: ${{ inputs.domain || vars.WEBSITE_DOMAIN }}
+      CANONICAL_HOST: ${{ inputs.canonical_host || vars.WEBSITE_CANONICAL_HOST || vars.WEBSITE_DOMAIN }}
+      AWS_REGION: ${{ inputs.region || vars.WEBSITE_AWS_REGION }}
+      AWS_ROLE_ARN: ${{ vars.WEBSITE_AWS_ROLE_ARN }}
+      NEXT_PUBLIC_SITE_URL: "https://${{ inputs.canonical_host || vars.WEBSITE_CANONICAL_HOST || vars.WEBSITE_DOMAIN }}"
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - name: Validate configuration
+        run: |
+          : "${DOMAIN:?Set the WEBSITE_DOMAIN repository variable or pass the domain input}"
+          : "${CANONICAL_HOST:?Set the WEBSITE_CANONICAL_HOST repository variable or pass the canonical_host input}"
+          : "${AWS_REGION:?Set the WEBSITE_AWS_REGION repository variable or pass the region input}"
+          : "${AWS_ROLE_ARN:?Set the WEBSITE_AWS_ROLE_ARN repository variable}"
+          : "${CLOUDFLARE_API_TOKEN:?Set the CLOUDFLARE_API_TOKEN repository secret}"
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Use the pinned npm
+        run: npm install -g npm@11.9.0
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: provisionless-website-${{ github.run_id }}
+
+      - name: Build website Lambda bundle
+        run: npm run build:lambda --workspace=@provisionless/website
+
+      - name: Deploy website
+        run: >-
+          npm run deploy:aws --workspace=@provisionless/website --
+          --domain "$DOMAIN"
+          --canonical-host "$CANONICAL_HOST"
+          --region "$AWS_REGION"
+          --skip-build
+
+      - name: Verify live website
+        run: >-
+          npm run verify:aws --workspace=@provisionless/website --
+          --domain "$DOMAIN"
+          --canonical-host "$CANONICAL_HOST"
+          --wait-seconds 180
