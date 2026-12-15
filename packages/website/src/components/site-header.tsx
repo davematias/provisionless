@@ -3,7 +3,7 @@
 import { Button, Logo, ThemeToggle } from "@provisionless/design-system";
 import Link from "next/link";
 
-import { site } from "../lib/site.ts";
+import { DOCS_URL, site } from "../lib/site.ts";
 
 export function SiteHeader() {
   return (
@@ -13,6 +13,9 @@ export function SiteHeader() {
           <Logo />
         </Link>
         <div className="flex items-center gap-2">
+          <Button asChild variant="ghost" size="sm">
+            <Link href={DOCS_URL}>Docs</Link>
+          </Button>
           <Button asChild variant="ghost" size="sm">
             <a href={site.githubUrl} target="_blank" rel="noreferrer">
               GitHub

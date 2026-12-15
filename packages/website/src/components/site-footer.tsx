@@ -1,6 +1,6 @@
 import { Logo } from "@provisionless/design-system";
 
-import { site } from "../lib/site.ts";
+import { DOCS_URL, site } from "../lib/site.ts";
 
 export function SiteFooter() {
   return (
@@ -10,14 +10,19 @@ export function SiteFooter() {
           <Logo showWordmark={false} markClassName="size-5" />
           <p>© {new Date().getFullYear()} Provisionless</p>
         </div>
-        <a
-          href={site.githubUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="transition-colors hover:text-foreground"
-        >
-          GitHub
-        </a>
+        <div className="flex items-center gap-4">
+          <a href={DOCS_URL} className="transition-colors hover:text-foreground">
+            Docs
+          </a>
+          <a
+            href={site.githubUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="transition-colors hover:text-foreground"
+          >
+            GitHub
+          </a>
+        </div>
       </div>
     </footer>
   );

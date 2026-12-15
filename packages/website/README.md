@@ -11,7 +11,26 @@ From the repository root:
 npm run dev --workspace=@provisionless/website
 ```
 
-The site runs at http://localhost:3000.
+The site runs at http://localhost:3000. The landing page is at `/` and the documentation is at
+`/docs`.
+
+## Documentation
+
+The documentation section is built with [Fumadocs](https://fumadocs.dev) in the same Next.js app as
+the landing page. It uses Fumadocs MDX as the content source and shares the design system tokens,
+theme, and components with the rest of the site.
+
+- MDX content lives in `content/docs`; navigation is configured in `content/docs/meta.json`.
+- `src/lib/source.ts` defines the Fumadocs content collection for `/docs`.
+- `src/app/docs/layout.tsx` renders the docs layout and `src/app/docs/[[...slug]]/page.tsx` renders
+  each page.
+- `src/app/api/search/route.ts` serves full-text search for the docs; the search dialog is available
+  from the docs sidebar and with `Cmd/Ctrl+K`.
+- The root layout wraps the site in Fumadocs' provider for search and links, while the design
+  system's theme provider stays in control of light/dark mode.
+
+Syntax highlighting and navigation are provided by Fumadocs UI. Fumadocs theme tokens are mapped to
+the design system's semantic colors in `src/app/globals.css`.
 
 ## Security headers
 

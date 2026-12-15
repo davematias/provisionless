@@ -1,0 +1,54 @@
+---
+title: Introduction
+description: Provisionless is a serverless, headless CMS that runs in your own AWS account.
+---
+
+Provisionless combines a headless content API, an admin site, and a deploy CLI that provisions the
+AWS infrastructure for you. There are no servers to manage or scale, and your content stays in your
+own AWS account.
+
+<Cards>
+  <Card
+    title="Getting started"
+    description="Install the CLI, deploy Provisionless, and create your first content type."
+    href="/docs/getting-started"
+  />
+  <Card
+    title="Content API"
+    description="Learn how content types, entries, and sessions work."
+    href="/docs/content-api"
+  />
+  <Card
+    title="AI agents"
+    description="Connect Claude Desktop, Cursor, or OpenAI Codex with the MCP server."
+    href="/docs/agents"
+  />
+</Cards>
+
+## Why Provisionless
+
+- **Serverless by default** — runs on AWS Lambda with API Gateway, DynamoDB, S3, and CloudFront.
+- **Headless content API** — a generic API for content types and entries, usable from any front end
+  or agent.
+- **Typed content models** — define content types and validate entries against their schema.
+- **Self-hosted** — deploy into your own AWS account with the `provisionless` CLI.
+
+## Quick start
+
+Install the CLI and deploy a stack:
+
+```bash
+npm install -g @provisionless/cli
+provisionless deploy
+```
+
+The package is published as `@provisionless/cli`; the installed command remains `provisionless`.
+You can also run it without installing globally with `npx @provisionless/cli deploy`.
+
+## Explore the project
+
+<Button asChild>
+  <a href="https://github.com/davematias/provisionless" target="_blank" rel="noreferrer">
+    View on GitHub
+  </a>
+</Button>

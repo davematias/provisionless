@@ -1,0 +1,63 @@
+---
+title: Getting started
+description: Deploy Provisionless to AWS and create your first content type.
+---
+
+<Callout type="info">
+  The npm package is `@provisionless/cli`, but the installed command is still `provisionless`.
+</Callout>
+
+## Prerequisites
+
+- Node.js 22 or newer.
+- AWS credentials for the account and region you want to deploy into.
+- Permission to manage IAM, Lambda, API Gateway, S3, DynamoDB, SQS, SNS, CloudWatch, and
+  CloudFront. For custom domains you also need ACM and Route 53 permissions.
+
+## Deploy
+
+Install the CLI and run `deploy` from the project directory where you want Provisionless to write
+its `.provisionless` configuration file:
+
+```bash
+npm install -g @provisionless/cli
+provisionless deploy
+```
+
+The interactive command asks for an app prefix, media bucket, test user credentials, and optional
+custom domains. For a non-interactive deploy without custom domains:
+
+```bash
+provisionless deploy --region us-east-1 --prefix demo --no-domains
+```
+
+`deploy` builds the API and admin site, creates the AWS resources, seeds a test admin user, and
+prints the admin and API URLs. Running it again updates the existing resources in place.
+
+To check permissions before creating anything, use the preflight check:
+
+```bash
+provisionless deploy --preflight --dry-run
+```
+
+## Inspect and remove a deployment
+
+```bash
+provisionless list
+provisionless status --prefix demo
+```
+
+To remove a deployment:
+
+```bash
+provisionless undeploy --prefix demo
+```
+
+Pass `--keep-data` to retain the DynamoDB tables and S3 buckets, or `--no-keep-data --yes` to remove
+them non-interactively. Lambda CloudWatch log groups are kept by default; pass `--delete-logs` to
+remove them too.
+
+## Next steps
+
+Create a content type in the admin site or through the API, then start managing content. See the
+[Content API](/docs/content-api) guide for the request shapes and authentication flow.

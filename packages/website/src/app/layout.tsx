@@ -1,4 +1,5 @@
 import { ThemeProvider, ThemeScript } from "@provisionless/design-system";
+import { RootProvider } from "fumadocs-ui/provider/next";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
@@ -44,9 +45,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="flex min-h-svh flex-col bg-background font-sans text-foreground antialiased">
         <ThemeScript />
         <ThemeProvider>
-          <SiteHeader />
-          <div className="flex-1">{children}</div>
-          <SiteFooter />
+          <RootProvider theme={{ enabled: false }}>
+            <SiteHeader />
+            <div className="flex-1">{children}</div>
+            <SiteFooter />
+          </RootProvider>
         </ThemeProvider>
       </body>
     </html>

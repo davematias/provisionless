@@ -1,0 +1,60 @@
+---
+title: AI agents
+description: Connect local AI agents to Provisionless with the MCP server.
+---
+
+The [`@provisionless/mcp-server`](https://www.npmjs.com/package/@provisionless/mcp-server) package
+runs a local MCP server over stdio. It reads the API's OpenAPI document, generates one tool per API
+operation, and proxies calls with a signed-in user's session cookie.
+
+## Configure the server
+
+The server needs the API URL and a `provisionless_session` cookie value:
+
+| Variable                      | Required | Description                                                 |
+| ----------------------------- | -------- | ----------------------------------------------------------- |
+| `PROVISIONLESS_API_URL`       | Yes      | Base URL of the API, for example `https://api.example.com`. |
+| `PROVISIONLESS_SESSION_TOKEN` | Yes      | Value of the `provisionless_session` cookie.                |
+| `PROVISIONLESS_TIMEOUT_MS`    | No       | Request timeout in milliseconds. Defaults to `30000`.       |
+
+Run it directly with `npx`:
+
+```bash
+npx -y @provisionless/mcp-server
+```
+
+Or add it to a local MCP host such as Claude Desktop, Cursor, or OpenAI Codex. The common JSON
+configuration is:
+
+```json
+{
+  "mcpServers": {
+    "provisionless": {
+      "command": "npx",
+      "args": ["-y", "@provisionless/mcp-server"],
+      "env": {
+        "PROVISIONLESS_API_URL": "https://api.example.com",
+        "PROVISIONLESS_SESSION_TOKEN": "the-cookie-value"
+      }
+    }
+  }
+}
+```
+
+<Callout type="warn">
+  Treat the session token like a password. Use a dedicated Provisionless user for the agent, keep
+  the token out of version control and logs, and enable your host's approval prompts for write and
+  delete tools.
+</Callout>
+
+## Example prompt
+
+> List the content entries in the `blog` type, then create a draft post titled "Shipping
+> Provisionless".
+
+The agent sees the tools as `provisionless_list_content_entries` and
+`provisionless_create_content_entry`, and the API's role checks still apply to every call.
+
+For the full setup guide, including Claude Desktop, Cursor, and OpenAI Codex configuration,
+security guidance, and troubleshooting, see the
+[agent integration guide](https://github.com/davematias/provisionless/blob/main/docs/agents.md).
