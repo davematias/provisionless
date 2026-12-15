@@ -20,7 +20,8 @@ export default function ThemeToggle() {
       aria-label="Toggle dark mode"
       onClick={() => setTheme(isDark ? "light" : "dark")}
     >
-      {isDark ? <Moon /> : <Sun />}
+      <Sun className="dark:hidden" />
+      <Moon className="hidden dark:block" />
     </Button>
   );
 }
