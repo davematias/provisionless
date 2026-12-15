@@ -36,6 +36,9 @@
       "oxfmt --write --no-error-on-unmatched-pattern"
     ]
   },
+  "overrides": {
+    "terser": "5.51.4"
+  },
   "devDependencies": {
     "@commitlint/cli": "21.2.4",
     "@commitlint/config-conventional": "21.2.4",
