@@ -28,6 +28,10 @@ theme, and components with the rest of the site.
   from the docs sidebar and with `Cmd/Ctrl+K`.
 - The root layout wraps the site in Fumadocs' provider for search and links, while the design
   system's theme provider stays in control of light/dark mode.
+- LLM-friendly files are generated from the docs collection: `/llms.txt` is the index,
+  `/llms-full.txt` contains every page, and each page is served as Markdown at its `.md` URL (for
+  example `/docs/getting-started.md`). Docs pages expose matching copy-Markdown and view/open-in-AI
+  actions.
 
 Syntax highlighting and navigation are provided by Fumadocs UI. Fumadocs theme tokens are mapped to
 the design system's semantic colors in `src/app/globals.css`.
