@@ -9,6 +9,8 @@ export const DEFAULT_SITE_URL = "http://localhost:3000";
 
 export const GITHUB_URL = "https://github.com/davematias/provisionless";
 
+export const DOCS_URL = "/docs";
+
 export type SiteEnv = Record<string, string | undefined>;
 
 export function resolveSiteConfig(env: SiteEnv = process.env): SiteConfig {

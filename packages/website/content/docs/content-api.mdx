@@ -1,0 +1,79 @@
+---
+title: Content API
+description: Work with content types, content entries, and sessions through the HTTP API.
+---
+
+The API is served at the URL printed by `provisionless deploy` (or the API custom domain you
+configured). It exposes a JSON API and a complete OpenAPI document at `GET /openapi.json`; a
+Swagger UI is available at `GET /docs`.
+
+## Authentication
+
+Requests are authenticated with the `provisionless_session` cookie returned by
+`POST /auth/login`. The cookie is a signed JWT valid for seven days.
+
+```bash
+curl -sS -D - -X POST "$PROVISIONLESS_API_URL/auth/login" \
+  -H 'content-type: application/json' \
+  -d '{"username":"you@example.com","password":"your-password"}'
+```
+
+Copy the cookie value from the `set-cookie` header and send it with later requests:
+
+```bash
+curl -sS "$PROVISIONLESS_API_URL/auth/me" \
+  -H "cookie: provisionless_session=$PROVISIONLESS_SESSION_TOKEN"
+```
+
+Signed-in users can read and write content entries. Managing content types and users requires an
+admin user. A successful password reset or disabling the user invalidates existing sessions.
+
+## Content types
+
+Content types are schemas with a slug, a name, and fields. A field has a name, a type (`string` or
+`boolean`), and an optional `required` flag. Admins manage schemas with `PUT /content-types/{slug}`,
+`GET /content-types`, and `DELETE /content-types/{slug}`.
+
+Create a blog content type:
+
+```bash
+curl -sS -X PUT "$PROVISIONLESS_API_URL/content-types/blog" \
+  -H "cookie: provisionless_session=$PROVISIONLESS_SESSION_TOKEN" \
+  -H 'content-type: application/json' \
+  -d '{
+    "name": "Blog post",
+    "fields": [
+      { "name": "title", "type": "string", "required": true },
+      { "name": "body", "type": "string", "required": true },
+      { "name": "published", "type": "boolean" }
+    ]
+  }'
+```
+
+## Content entries
+
+Entries belong to a content type and store values keyed by field name.
+
+- `GET /content/{slug}` lists entries.
+- `GET /content/{slug}/{id}` reads one entry.
+- `POST /content/{slug}` creates an entry with a `values` object.
+- `PUT /content/{slug}/{id}` replaces an entry's `values`; include every field you want to keep.
+- `DELETE /content/{slug}/{id}` deletes an entry.
+
+Create an entry for the `blog` type:
+
+```bash
+curl -sS -X POST "$PROVISIONLESS_API_URL/content/blog" \
+  -H "cookie: provisionless_session=$PROVISIONLESS_SESSION_TOKEN" \
+  -H 'content-type: application/json' \
+  -d '{
+    "values": {
+      "title": "Hello, world",
+      "body": "Our first post.",
+      "published": false
+    }
+  }'
+```
+
+Invalid values are rejected with `400` and a list of field errors. Deleting a content type also
+deletes all of its entries.

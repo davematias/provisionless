@@ -16,11 +16,11 @@ vi.mock("next/link", () => ({
 }));
 
 import { SiteHeader } from "./site-header.tsx";
-import { GITHUB_URL } from "../lib/site.ts";
+import { DOCS_URL, GITHUB_URL } from "../lib/site.ts";
 
 afterEach(cleanup);
 
-it("renders the site name, GitHub link, and theme toggle", () => {
+it("renders the site name, docs and GitHub links, and theme toggle", () => {
   render(
     <ThemeProvider>
       <SiteHeader />
@@ -28,6 +28,7 @@ it("renders the site name, GitHub link, and theme toggle", () => {
   );
 
   expect(screen.getByRole("link", { name: "Provisionless" }).getAttribute("href")).toBe("/");
+  expect(screen.getByRole("link", { name: "Docs" }).getAttribute("href")).toBe(DOCS_URL);
   expect(screen.getByRole("link", { name: "GitHub" }).getAttribute("href")).toBe(GITHUB_URL);
   expect(screen.getByRole("button", { name: "Toggle dark mode" })).toBeDefined();
 });

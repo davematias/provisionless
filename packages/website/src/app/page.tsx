@@ -1,6 +1,7 @@
 import { Button, Card, CardDescription, CardHeader, CardTitle } from "@provisionless/design-system";
+import Link from "next/link";
 
-import { site } from "../lib/site.ts";
+import { DOCS_URL, site } from "../lib/site.ts";
 
 const FEATURES = [
   {
@@ -37,9 +38,7 @@ export default function HomePage() {
             </a>
           </Button>
           <Button asChild variant="outline" size="lg">
-            <a href={`${site.githubUrl}#readme`} target="_blank" rel="noreferrer">
-              Read the docs
-            </a>
+            <Link href={DOCS_URL}>Read the docs</Link>
           </Button>
         </div>
       </section>
