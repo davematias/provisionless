@@ -30,33 +30,25 @@ const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
-function prefersDark(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia(DARK_QUERY).matches
-  );
-}
-
 /**
  * Provides the active theme and a setter to its subtree and applies the resolved theme to the
  * document. Reads and writes the stored preference.
  */
 export default function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(DEFAULT_THEME);
-  const [systemDark, setSystemDark] = useState<boolean>(prefersDark);
+  const [systemDark, setSystemDark] = useState(false);
+  const [initialized, setInitialized] = useState(false);
 
   useEffect(() => {
-    setThemeState(readStoredTheme(typeof window === "undefined" ? undefined : window.localStorage));
-  }, []);
-
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    setThemeState(readStoredTheme(window.localStorage));
+    if (typeof window.matchMedia !== "function") {
+      setInitialized(true);
       return;
     }
     const query = window.matchMedia(DARK_QUERY);
     const onChange = (event: MediaQueryListEvent) => setSystemDark(event.matches);
     setSystemDark(query.matches);
+    setInitialized(true);
     query.addEventListener("change", onChange);
     return () => query.removeEventListener("change", onChange);
   }, []);
@@ -64,8 +56,11 @@ export default function ThemeProvider({ children }: { children: ReactNode }) {
   const resolvedTheme = resolveTheme(theme, systemDark);
 
   useEffect(() => {
+    if (!initialized) {
+      return;
+    }
     applyResolvedTheme(document.documentElement, resolvedTheme);
-  }, [resolvedTheme]);
+  }, [initialized, resolvedTheme]);
 
   const setTheme = useCallback((next: Theme) => {
     setThemeState(next);
