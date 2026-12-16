@@ -43,7 +43,11 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
-  const analytics = resolveAnalyticsConfig(process.env);
+  // Read the public variables directly so Next.js inlines them into the server bundle too.
+  const analytics = resolveAnalyticsConfig({
+    NODE_ENV: process.env.NODE_ENV,
+    NEXT_PUBLIC_GA_MEASUREMENT_ID: process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID,
+  });
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="flex min-h-svh flex-col bg-background font-sans text-foreground antialiased">
