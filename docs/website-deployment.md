@@ -167,6 +167,10 @@ production AWS account and region deliberately and attach a budget alert.
      --body arn:aws:iam::<account-id>:role/provisionless-website-deploy
    ```
 
+   Optionally set `WEBSITE_GA_MEASUREMENT_ID` to a GA4 measurement ID (`G-XXXXXXXXXX`) to enable
+   consent-gated analytics; leave it unset to keep the site analytics-free. See
+   [Analytics](#analytics-ga4) below.
+
 The deploy requests an ACM certificate in `us-east-1` covering the canonical and alternate hosts,
 writes the validation CNAMEs to Cloudflare, waits for issuance, then creates the CloudFront
 distribution and points both hosts at it with DNS-only (grey cloud) CNAME records. Proxying stays
@@ -184,6 +188,103 @@ No code changes are needed if the domain changes or is purchased later: set `WEB
 workflow. The site is rebuilt with the new `NEXT_PUBLIC_SITE_URL`, a certificate is requested for the
 new hosts, and Cloudflare records are upserted in the new zone. The old zone's records and
 certificate are not deleted automatically.
+
+## Analytics (GA4)
+
+Analytics is off by default and only loads after explicit visitor consent. It is enabled only when
+both conditions hold at build time:
+
+- `NEXT_PUBLIC_GA_MEASUREMENT_ID` is set to a valid GA4 measurement ID (`G-XXXXXXXXXX`), and
+- `NODE_ENV` is `production`.
+
+Local development (`next dev`), unit tests, and builds without the variable are inert: no GA script
+is requested, no analytics cookies are set, no Google network requests are made, and the CSP does not
+include Google origins.
+
+### Setup
+
+1. Create a GA4 property and web data stream for `https://provisionless.dev` in Google Analytics.
+2. In the stream's **Enhanced measurement** settings, turn off **Page changes based on browser history events** (the site sends its own `page_view` on route changes, so leaving it on can double-count). Optionally turn off **Outbound clicks** too if you only want the custom `outbound_github_click` event.
+3. Copy the **Measurement ID** (`G-...`) from **Admin → Data streams → your stream**.
+4. Store it as a repository variable so the deploy workflow passes it to the build and live
+   verifier:
+
+   ```bash
+   gh variable set WEBSITE_GA_MEASUREMENT_ID --repo davematias/provisionless --body G-XXXXXXXXXX
+   ```
+
+5. Run **Actions → Deploy website** on `main`. The workflow exports
+   `NEXT_PUBLIC_GA_MEASUREMENT_ID` to the build and verification steps.
+
+For a manual deploy, export the same variable before building or deploying:
+
+```bash
+export NEXT_PUBLIC_GA_MEASUREMENT_ID=G-XXXXXXXXXX
+npm run website:deploy -- --domain provisionless.dev --canonical-host provisionless.dev --region us-east-1
+```
+
+To disable analytics again, unset the variable (or delete the repository variable) and redeploy.
+
+### Consent and privacy behavior
+
+- First-time visitors see an **Analytics cookies** banner with **Accept analytics** and
+  **Reject analytics**. Nothing Google-related loads before acceptance.
+- The choice is persisted in `localStorage` under `provisionless-analytics-consent` (`granted` or
+  `denied`). The footer's **Cookie settings** button reopens the banner so visitors can change their
+  mind at any time.
+- Accepting injects `https://www.googletagmanager.com/gtag/js?id=...` and configures GA4 with
+  `send_page_view: false`, `allow_google_signals: false`, and
+  `allow_ad_personalization_signals: false`.
+- Rejecting — or changing from accepted to rejected — sets Google's `ga-disable-<ID>` flag, updates
+  consent mode to denied, and removes `_ga*` cookies. No measurement requests are sent before
+  consent.
+- GA4 first-party cookies may be set by Google only after acceptance. The consent preference itself
+  is stored locally, not in a cookie.
+
+### Events tracked
+
+- `page_view` on the initial landing/docs page and on every client-side route change, with
+  `page_location`, `page_path`, and `page_title`.
+- `outbound_github_click` for any link to `github.com` (including links without data attributes);
+  explicit links add `cta_location`.
+- `docs_cta_click` for Docs CTAs marked with `data-analytics-event="docs_cta_click"` (header,
+  landing hero, and footer), with `link_url`, `link_text`, and `cta_location`.
+
+### CSP
+
+When analytics is enabled, the Content-Security-Policy keeps its existing restrictions and adds only
+the required Google origins:
+
+- `script-src`: `https://*.googletagmanager.com`
+- `img-src`: `https://*.google-analytics.com`, `https://*.googletagmanager.com`
+- `connect-src`: `https://*.google-analytics.com`, `https://*.analytics.google.com`,
+  `https://*.googletagmanager.com`
+
+No `https:` wildcard, doubleclick, or ad-network origins are allowed. When the measurement ID is
+unset, those origins are absent from the policy. The live verifier expects the matching policy based
+on `NEXT_PUBLIC_GA_MEASUREMENT_ID` in its environment, so the workflow's verification step stays in
+sync with the build.
+
+### Inspecting GA4
+
+- **Realtime:** GA4 **Reports → Realtime** shows active users and events within seconds. Accept
+  consent on the live site, visit `/`, navigate to `/docs` and a docs page, and click a GitHub and a
+  Docs CTA.
+- **DebugView:** install the **Google Analytics Debugger** Chrome extension (or use Tag Assistant)
+  for `https://provisionless.dev`, then open **Admin → Data display → DebugView**. Page views and
+  `outbound_github_click` / `docs_cta_click` events appear with their parameters.
+- Development mode intentionally does not enable analytics. To test locally with a real ID, build
+  and start the production server:
+
+  ```bash
+  NEXT_PUBLIC_SITE_URL=http://localhost:3000 NEXT_PUBLIC_GA_MEASUREMENT_ID=G-XXXXXXXXXX \
+    npm run build --workspace=@provisionless/website
+  npm run start --workspace=@provisionless/website
+  ```
+
+- Clicks are only sent when consent is `granted` and the GA4 property is set to receive them; if
+  events do not appear, confirm the measurement ID, consent state, and that no content blocker is
+  blocking `googletagmanager.com`.
 
 ## Deploying
 

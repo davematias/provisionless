@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 
+import { resolveAnalyticsConfig } from "../src/lib/analytics.ts";
 import { deriveAlternateHost, normalizeHostname, siteUrlFor } from "./config.ts";
 import { sleep } from "./resources.ts";
 import { verifyWebsite, type VerifyResult } from "./verify.ts";
@@ -98,9 +99,12 @@ export async function runVerifyCli(
     const options = parseVerifyArgs(argv, env);
     const targets = resolveVerifyTargets(options);
     const deadline = Date.now() + options.waitSeconds * 1000;
+    // Verification targets a deployed production site: expect the GA4 CSP whenever a valid
+    // measurement ID is present in the environment, regardless of the verifier's own NODE_ENV.
+    const analytics = resolveAnalyticsConfig({ ...env, NODE_ENV: "production" }).enabled;
     let result: VerifyResult;
     for (;;) {
-      result = await verifyWebsite({ ...targets, fetchImpl });
+      result = await verifyWebsite({ ...targets, fetchImpl, analytics });
       if (result.ok || Date.now() >= deadline) {
         break;
       }

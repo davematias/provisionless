@@ -14,10 +14,22 @@ export function SiteHeader() {
         </Link>
         <div className="flex items-center gap-2">
           <Button asChild variant="ghost" size="sm">
-            <Link href={DOCS_URL}>Docs</Link>
+            <Link
+              href={DOCS_URL}
+              data-analytics-event="docs_cta_click"
+              data-analytics-location="header"
+            >
+              Docs
+            </Link>
           </Button>
           <Button asChild variant="ghost" size="sm">
-            <a href={site.githubUrl} target="_blank" rel="noreferrer">
+            <a
+              href={site.githubUrl}
+              target="_blank"
+              rel="noreferrer"
+              data-analytics-event="outbound_github_click"
+              data-analytics-location="header"
+            >
               GitHub
             </a>
           </Button>

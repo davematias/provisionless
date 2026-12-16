@@ -1,3 +1,4 @@
+import { resolveAnalyticsConfig } from "../src/lib/analytics.ts";
 import { securityHeaders } from "../src/lib/security-headers.ts";
 
 export interface WebsiteVerifyOptions {
@@ -7,6 +8,11 @@ export interface WebsiteVerifyOptions {
   alternateUrl?: string;
   /** Docs page used for the sample docs check. */
   sampleDocsPath?: string;
+  /**
+   * Expect the CSP to include the GA4 origins. Defaults to whether a valid measurement ID is
+   * present in the environment, because verification targets the production deployment.
+   */
+  analytics?: boolean;
   /** Injectable fetch implementation for tests. */
   fetchImpl?: (input: string, init?: RequestInit) => Promise<Response>;
 }
@@ -40,7 +46,12 @@ export async function verifyWebsite(options: WebsiteVerifyOptions): Promise<Veri
   const canonicalUrl = trimTrailingSlash(options.canonicalUrl);
   const alternateUrl = options.alternateUrl ? trimTrailingSlash(options.alternateUrl) : undefined;
   const sampleDocsPath = options.sampleDocsPath ?? "/docs/getting-started";
-  const expectedHeaders = securityHeaders({ isDevelopment: false });
+  const expectedHeaders = securityHeaders({
+    isDevelopment: false,
+    analytics:
+      options.analytics ??
+      resolveAnalyticsConfig({ ...process.env, NODE_ENV: "production" }).enabled,
+  });
   const checks: VerifyCheck[] = [];
 
   const paths = ["/", "/docs", sampleDocsPath, "/api/search?query=serverless"];

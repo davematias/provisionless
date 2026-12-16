@@ -25,10 +25,14 @@ it("renders the hero and links to GitHub and the docs", () => {
   expect(
     screen.getByRole("heading", { name: "Content management, without the servers" }),
   ).toBeDefined();
-  expect(screen.getByRole("link", { name: "View on GitHub" }).getAttribute("href")).toBe(
-    GITHUB_URL,
-  );
-  expect(screen.getByRole("link", { name: "Read the docs" }).getAttribute("href")).toBe(DOCS_URL);
+  const github = screen.getByRole("link", { name: "View on GitHub" });
+  expect(github.getAttribute("href")).toBe(GITHUB_URL);
+  expect(github.getAttribute("data-analytics-event")).toBe("outbound_github_click");
+  expect(github.getAttribute("data-analytics-location")).toBe("home_hero");
+  const docs = screen.getByRole("link", { name: "Read the docs" });
+  expect(docs.getAttribute("href")).toBe(DOCS_URL);
+  expect(docs.getAttribute("data-analytics-event")).toBe("docs_cta_click");
+  expect(docs.getAttribute("data-analytics-location")).toBe("home_hero");
 });
 
 it("renders the feature cards", () => {

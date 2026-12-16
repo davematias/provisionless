@@ -49,15 +49,42 @@ live in `src/lib/security-headers.ts` and are covered by unit tests.
 
 ## Configuration
 
-| Variable               | Default                 | Purpose                                          |
-| ---------------------- | ----------------------- | ------------------------------------------------ |
-| `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Canonical site URL, used for metadata and links. |
+| Variable                        | Default                 | Purpose                                                                    |
+| ------------------------------- | ----------------------- | -------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL`          | `http://localhost:3000` | Canonical site URL, used for metadata and links.                           |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | unset                   | GA4 measurement ID (`G-XXXXXXXXXX`). Enables analytics in production only. |
 
 Set it at build time so absolute URLs and social metadata point at the deployed domain:
 
 ```bash
 NEXT_PUBLIC_SITE_URL=https://provisionless.dev npm run build --workspace=@provisionless/website
 ```
+
+## Analytics
+
+GA4 is opt-in and consent-gated. Analytics is enabled only when `NEXT_PUBLIC_GA_MEASUREMENT_ID` is a
+valid `G-...` ID and the app runs with `NODE_ENV=production`; local development, tests, and builds
+without the variable load no GA script, set no cookies, and make no Google requests. With analytics
+enabled, the CSP adds only the required Google Tag Manager (`*.googletagmanager.com`) and Google
+Analytics (`*.google-analytics.com`, `*.analytics.google.com`) origins.
+
+On first visit a banner lets visitors **Accept analytics** or **Reject analytics**. The choice is
+stored in `localStorage` under `provisionless-analytics-consent`; the footer's **Cookie settings**
+button reopens the banner to change it. GA4's `gtag.js` is injected only after acceptance, with the
+automatic pageview disabled so the site sends `page_view` on the initial load and on every
+client-side route change. Outbound GitHub links send `outbound_github_click`, and Docs CTAs marked
+with `data-analytics-event="docs_cta_click"` send `docs_cta_click` with `link_url`, `link_text`, and
+`cta_location` parameters. Rejecting or withdrawing consent sets Google's opt-out flag, updates
+consent mode to denied, and deletes `_ga*` cookies.
+
+Set the variable at build time for production, for example:
+
+```bash
+NEXT_PUBLIC_GA_MEASUREMENT_ID=G-XXXXXXXXXX npm run build:lambda --workspace=@provisionless/website
+```
+
+For deployment variables, consent/privacy notes, and GA4 Realtime/DebugView inspection, see
+[docs/website-deployment.md](../../docs/website-deployment.md).
 
 ## Build
 

@@ -3,8 +3,11 @@ import { RootProvider } from "fumadocs-ui/provider/next";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { AnalyticsConsent } from "../components/analytics-consent.tsx";
+import { SiteAnalytics } from "../components/site-analytics.tsx";
 import { SiteFooter } from "../components/site-footer.tsx";
 import { SiteHeader } from "../components/site-header.tsx";
+import { resolveAnalyticsConfig } from "../lib/analytics.ts";
 import { site } from "../lib/site.ts";
 
 import "./globals.css";
@@ -40,15 +43,18 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
+  const analytics = resolveAnalyticsConfig(process.env);
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="flex min-h-svh flex-col bg-background font-sans text-foreground antialiased">
         <ThemeScript />
         <ThemeProvider>
           <RootProvider theme={{ enabled: false }}>
+            <SiteAnalytics measurementId={analytics.measurementId} enabled={analytics.enabled} />
             <SiteHeader />
             <div className="flex-1">{children}</div>
-            <SiteFooter />
+            <SiteFooter showCookieSettings={analytics.enabled} />
+            <AnalyticsConsent enabled={analytics.enabled} />
           </RootProvider>
         </ThemeProvider>
       </body>

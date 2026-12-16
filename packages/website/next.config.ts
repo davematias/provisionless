@@ -1,6 +1,7 @@
 import { createMDX } from "fumadocs-mdx/next";
 import type { NextConfig } from "next";
 
+import { resolveAnalyticsConfig } from "./src/lib/analytics.ts";
 import { securityHeaders } from "./src/lib/security-headers.ts";
 
 const nextConfig: NextConfig = {
@@ -12,6 +13,7 @@ const nextConfig: NextConfig = {
         source: "/(.*)",
         headers: securityHeaders({
           isDevelopment: process.env.NODE_ENV !== "production",
+          analytics: resolveAnalyticsConfig(process.env).enabled,
         }),
       },
     ];

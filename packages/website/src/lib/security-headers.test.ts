@@ -64,6 +64,56 @@ it("relaxes eval and websocket sources for development only", () => {
   expect(value).toContain("http://localhost:*");
 });
 
+it("keeps Google Tag Manager and Analytics origins out when analytics is disabled", () => {
+  const value = policy();
+
+  expect(value).not.toContain("googletagmanager.com");
+  expect(value).not.toContain("google-analytics.com");
+  expect(value).not.toContain("analytics.google.com");
+});
+
+it("allows only the GA4 Google Tag Manager and Analytics origins when analytics is enabled", () => {
+  const value = policy({ analytics: true });
+  const directives = new Map(
+    value.split("; ").map((directive) => {
+      const [name, ...sources] = directive.split(" ");
+      return [name ?? "", sources];
+    }),
+  );
+
+  expect(directives.get("script-src")).toEqual([
+    "'self'",
+    "'unsafe-inline'",
+    "https://*.googletagmanager.com",
+  ]);
+  expect(directives.get("img-src")).toEqual([
+    "'self'",
+    "data:",
+    "blob:",
+    "https://*.google-analytics.com",
+    "https://*.googletagmanager.com",
+  ]);
+  expect(directives.get("connect-src")).toEqual([
+    "'self'",
+    "https://*.google-analytics.com",
+    "https://*.analytics.google.com",
+    "https://*.googletagmanager.com",
+  ]);
+  expect(directives.get("default-src")).toEqual(["'self'"]);
+  expect(directives.get("frame-src")).toBeUndefined();
+  expect(value).not.toContain("doubleclick");
+});
+
+it("combines development and analytics sources without loosening other directives", () => {
+  const value = policy({ isDevelopment: true, analytics: true });
+
+  expect(value).toContain(
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.googletagmanager.com",
+  );
+  expect(value).toContain("ws://localhost:* http://localhost:* https://*.google-analytics.com");
+  expect(value).toContain("frame-ancestors 'none'");
+});
+
 it("serves the headers for every route through next.config", async () => {
   const rules = await nextConfig.headers?.();
 
