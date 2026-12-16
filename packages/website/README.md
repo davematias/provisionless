@@ -49,16 +49,36 @@ live in `src/lib/security-headers.ts` and are covered by unit tests.
 
 ## Configuration
 
-| Variable                        | Default                 | Purpose                                                                    |
-| ------------------------------- | ----------------------- | -------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SITE_URL`          | `http://localhost:3000` | Canonical site URL, used for metadata and links.                           |
-| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | unset                   | GA4 measurement ID (`G-XXXXXXXXXX`). Enables analytics in production only. |
+| Variable                               | Default                 | Purpose                                                                    |
+| -------------------------------------- | ----------------------- | -------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL`                 | `http://localhost:3000` | Canonical site URL, used for metadata and links.                           |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID`        | unset                   | GA4 measurement ID (`G-XXXXXXXXXX`). Enables analytics in production only. |
+| `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | unset                   | Google Search Console HTML-tag verification token.                         |
+| `NEXT_PUBLIC_BING_SITE_VERIFICATION`   | unset                   | Bing Webmaster Tools `msvalidate.01` verification token.                   |
 
 Set it at build time so absolute URLs and social metadata point at the deployed domain:
 
 ```bash
 NEXT_PUBLIC_SITE_URL=https://provisionless.dev npm run build --workspace=@provisionless/website
 ```
+
+## SEO
+
+The site generates `/sitemap.xml` (landing page plus every docs page) and `/robots.txt` (allows
+crawling and references the sitemap in production; disallows all crawling in development, tests, and
+localhost builds). Every landing/docs page has a canonical URL, unique title and description,
+complete Open Graph/Twitter metadata, and JSON-LD: `Organization`, `WebSite`, and
+`SoftwareApplication` on the landing page, and `Article` plus `BreadcrumbList` on docs pages.
+Outside production, page metadata is `noindex`; 404 responses are `noindex`.
+
+The pure generators live in `src/lib/seo.ts`; `src/app/sitemap.ts`, `src/app/robots.ts`, and
+`src/components/json-ld.tsx` wire them into Next.js. `src/app/docs/[[...slug]]/page.tsx` builds
+per-page docs metadata and structured data, and the root layout renders optional Search Console /
+Bing verification meta tags from `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` and
+`NEXT_PUBLIC_BING_SITE_VERIFICATION`. The deploy script forwards those variables and
+`NEXT_PUBLIC_SITE_URL` to the website Lambda environment. See
+[docs/website-deployment.md](../../docs/website-deployment.md#seo) for Search Console/Bing setup
+and live verification.
 
 ## Analytics
 

@@ -13,6 +13,23 @@ export function analyticsLambdaEnvironment(
   return analytics.measurementId ? { NEXT_PUBLIC_GA_MEASUREMENT_ID: analytics.measurementId } : {};
 }
 
+/** Public search-console verification tokens passed to the website Lambda at runtime. */
+export function verificationLambdaEnvironment(
+  env: Record<string, string | undefined> = process.env,
+): Record<string, string> {
+  const variables: Record<string, string> = {};
+  for (const key of [
+    "NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION",
+    "NEXT_PUBLIC_BING_SITE_VERIFICATION",
+  ] as const) {
+    const value = env[key]?.trim();
+    if (value) {
+      variables[key] = value;
+    }
+  }
+  return variables;
+}
+
 export interface WebsiteDeployConfig {
   /** Registrable domain / Cloudflare zone, for example `provisionless.dev`. */
   domain: string;

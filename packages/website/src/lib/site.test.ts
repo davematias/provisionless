@@ -16,8 +16,11 @@ it("uses the configured public site URL", () => {
   expect(config.siteUrl).toBe("https://provisionless.dev");
 });
 
-it("ignores a blank site URL", () => {
+it("ignores a blank site URL and removes trailing slashes", () => {
   const config = resolveSiteConfig({ NEXT_PUBLIC_SITE_URL: "   " });
 
   expect(config.siteUrl).toBe(DEFAULT_SITE_URL);
+  expect(resolveSiteConfig({ NEXT_PUBLIC_SITE_URL: "https://provisionless.dev///" }).siteUrl).toBe(
+    "https://provisionless.dev",
+  );
 });
