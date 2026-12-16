@@ -15,12 +15,16 @@ Options:
   --canonical-host <host>  Canonical host, for example provisionless.dev (default: $WEBSITE_CANONICAL_HOST)
   --url <url>              Check this base URL instead of https://<canonical-host>; skips the
                            alternate-host redirect unless --domain and --canonical-host are also set
+  --fetch-url <url>        Send HTTP requests to this base URL while still expecting canonical,
+                           sitemap, and redirect URLs for the configured domain (e.g. a local
+                           production server)
   --wait-seconds <seconds> Retry failing checks for up to this many seconds (default: 0)
   -h, --help               Show this help
 `;
 
 export interface VerifyCliOptions {
   url?: string;
+  fetchUrl?: string;
   domain?: string;
   canonicalHost?: string;
   waitSeconds: number;
@@ -35,7 +39,9 @@ function parseVerifyArgs(
     const raw = argv[index] ?? "";
     const equals = raw.indexOf("=");
     const flag = raw.startsWith("--") && equals > 0 ? raw.slice(0, equals) : raw;
-    if (!["--url", "--domain", "--canonical-host", "--wait-seconds"].includes(flag)) {
+    if (
+      !["--url", "--fetch-url", "--domain", "--canonical-host", "--wait-seconds"].includes(flag)
+    ) {
       throw new Error(`Unknown option: ${raw}`);
     }
     const value = equals > 0 && raw.startsWith("--") ? raw.slice(equals + 1) : argv[++index];
@@ -51,6 +57,7 @@ function parseVerifyArgs(
   }
   return {
     ...(values.get("--url") === undefined ? {} : { url: values.get("--url") }),
+    ...(values.get("--fetch-url") === undefined ? {} : { fetchUrl: values.get("--fetch-url") }),
     ...(values.get("--domain") === undefined
       ? { domain: env.WEBSITE_DOMAIN }
       : { domain: values.get("--domain") }),
@@ -102,9 +109,15 @@ export async function runVerifyCli(
     // Verification targets a deployed production site: expect the GA4 CSP whenever a valid
     // measurement ID is present in the environment, regardless of the verifier's own NODE_ENV.
     const analytics = resolveAnalyticsConfig({ ...env, NODE_ENV: "production" }).enabled;
+    const fetchBaseUrl = options.fetchUrl?.replace(/\/+$/, "");
     let result: VerifyResult;
     for (;;) {
-      result = await verifyWebsite({ ...targets, fetchImpl, analytics });
+      result = await verifyWebsite({
+        ...targets,
+        fetchImpl,
+        analytics,
+        ...(fetchBaseUrl ? { fetchBaseUrl } : {}),
+      });
       if (result.ok || Date.now() >= deadline) {
         break;
       }

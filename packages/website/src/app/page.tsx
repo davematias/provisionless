@@ -1,7 +1,25 @@
 import { Button, Card, CardDescription, CardHeader, CardTitle } from "@provisionless/design-system";
+import type { Metadata } from "next";
 import Link from "next/link";
 
+import { JsonLd } from "../components/json-ld.tsx";
+import {
+  HOME_DESCRIPTION,
+  HOME_TITLE,
+  buildHomeStructuredData,
+  buildPageMetadata,
+} from "../lib/seo.ts";
 import { DOCS_URL, site } from "../lib/site.ts";
+
+export const metadata: Metadata = buildPageMetadata({
+  title: HOME_TITLE,
+  absoluteTitle: true,
+  description: HOME_DESCRIPTION,
+  path: "/",
+  siteUrl: site.siteUrl,
+  siteName: site.name,
+  type: "website",
+});
 
 const FEATURES = [
   {
@@ -21,6 +39,7 @@ const FEATURES = [
 export default function HomePage() {
   return (
     <main className="mx-auto w-full max-w-5xl px-4">
+      <JsonLd data={buildHomeStructuredData(site.siteUrl, site.name, site.description)} />
       <section className="flex flex-col items-start gap-6 py-20">
         <span className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">
           Serverless, headless CMS

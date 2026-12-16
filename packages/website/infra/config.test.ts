@@ -6,6 +6,7 @@ import {
   deriveAlternateHost,
   normalizeHostname,
   parseDeployArgs,
+  verificationLambdaEnvironment,
 } from "./config.ts";
 
 describe("normalizeHostname", () => {
@@ -50,6 +51,26 @@ describe("analyticsLambdaEnvironment", () => {
   it("omits the variable when unset or invalid", () => {
     expect(analyticsLambdaEnvironment({})).toEqual({});
     expect(analyticsLambdaEnvironment({ NEXT_PUBLIC_GA_MEASUREMENT_ID: "not-ga" })).toEqual({});
+  });
+});
+
+describe("verificationLambdaEnvironment", () => {
+  it("passes trimmed verification tokens to the Lambda and omits blank values", () => {
+    expect(
+      verificationLambdaEnvironment({
+        NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: " google-token ",
+        NEXT_PUBLIC_BING_SITE_VERIFICATION: "bing-token",
+      }),
+    ).toEqual({
+      NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: "google-token",
+      NEXT_PUBLIC_BING_SITE_VERIFICATION: "bing-token",
+    });
+    expect(
+      verificationLambdaEnvironment({
+        NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: " ",
+        NEXT_PUBLIC_BING_SITE_VERIFICATION: undefined,
+      }),
+    ).toEqual({});
   });
 });
 

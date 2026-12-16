@@ -14,7 +14,7 @@ export const DOCS_URL = "/docs";
 export type SiteEnv = Record<string, string | undefined>;
 
 export function resolveSiteConfig(env: SiteEnv = process.env): SiteConfig {
-  const configuredUrl = env.NEXT_PUBLIC_SITE_URL?.trim();
+  const configuredUrl = env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "");
   return {
     name: "Provisionless",
     description: "A serverless, headless CMS.",

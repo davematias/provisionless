@@ -8,9 +8,15 @@ import { SiteAnalytics } from "../components/site-analytics.tsx";
 import { SiteFooter } from "../components/site-footer.tsx";
 import { SiteHeader } from "../components/site-header.tsx";
 import { resolveAnalyticsConfig } from "../lib/analytics.ts";
+import { buildVerificationMetadata, SOCIAL_IMAGE } from "../lib/seo.ts";
 import { site } from "../lib/site.ts";
 
 import "./globals.css";
+
+const verification = buildVerificationMetadata({
+  NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
+  NEXT_PUBLIC_BING_SITE_VERIFICATION: process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION,
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.siteUrl),
@@ -19,6 +25,7 @@ export const metadata: Metadata = {
     template: `%s | ${site.name}`,
   },
   description: site.description,
+  ...(verification ? { verification } : {}),
   openGraph: {
     type: "website",
     url: site.siteUrl,
@@ -27,10 +34,10 @@ export const metadata: Metadata = {
     description: site.description,
     images: [
       {
-        url: "/social-preview.png",
-        width: 1280,
-        height: 640,
-        alt: "Provisionless — a serverless, headless CMS",
+        url: SOCIAL_IMAGE.path,
+        width: SOCIAL_IMAGE.width,
+        height: SOCIAL_IMAGE.height,
+        alt: SOCIAL_IMAGE.alt,
       },
     ],
   },
@@ -38,7 +45,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: site.name,
     description: site.description,
-    images: ["/social-preview.png"],
+    images: [SOCIAL_IMAGE.path],
   },
 };
 

@@ -171,6 +171,11 @@ production AWS account and region deliberately and attach a budget alert.
    consent-gated analytics; leave it unset to keep the site analytics-free. See
    [Analytics](#analytics-ga4) below.
 
+   Optionally set `WEBSITE_GOOGLE_SITE_VERIFICATION` and/or `WEBSITE_BING_SITE_VERIFICATION` to the
+   HTML-tag verification tokens from Google Search Console and Bing Webmaster Tools. The workflow
+   passes them to the build and the website Lambdas, which render the corresponding
+   `google-site-verification` / `msvalidate.01` meta tags. See [SEO](#seo) below.
+
 The deploy requests an ACM certificate in `us-east-1` covering the canonical and alternate hosts,
 writes the validation CNAMEs to Cloudflare, waits for issuance, then creates the CloudFront
 distribution and points both hosts at it with DNS-only (grey cloud) CNAME records. Proxying stays
@@ -188,6 +193,72 @@ No code changes are needed if the domain changes or is purchased later: set `WEB
 workflow. The site is rebuilt with the new `NEXT_PUBLIC_SITE_URL`, a certificate is requested for the
 new hosts, and Cloudflare records are upserted in the new zone. The old zone's records and
 certificate are not deleted automatically.
+
+## SEO
+
+### What the site generates
+
+- **`/sitemap.xml`** lists the landing page and every Fumadocs docs page using the canonical
+  `NEXT_PUBLIC_SITE_URL` (for example `https://provisionless.dev/` and
+  `https://provisionless.dev/docs/...`).
+- **`/robots.txt`** allows crawling in production and references `https://provisionless.dev/sitemap.xml`.
+  Outside a production HTTPS build (development, tests, or a localhost build) it disallows all
+  crawling, and page metadata is marked `noindex`.
+- **Canonical and social metadata**: every landing/docs page has a canonical URL, a unique title
+  and description, complete Open Graph metadata (`og:title`, `og:description`, `og:url`, `og:type`,
+  `og:image`, `og:site_name`), and Twitter card metadata, all resolved against the production site
+  URL. Docs pages use `article` Open Graph type.
+- **JSON-LD**: the landing page renders `Organization`, `WebSite`, and `SoftwareApplication`
+  nodes; every docs page renders an `Article` and a `BreadcrumbList` reflecting Home → Documentation
+  → page.
+- **404 responses** are marked `noindex` by Next.js and covered by the live verifier.
+- **Docs headings** keep one `h1` per page (the page title) with section headings beneath it.
+
+The site root and docs metadata live in `src/lib/seo.ts`; routes are `src/app/sitemap.ts` and
+`src/app/robots.ts`. The deployment script passes `NEXT_PUBLIC_SITE_URL`, verification tokens, and
+the GA measurement ID into the website Lambda environment so server-rendered responses use the
+production URL and tokens instead of build-time defaults.
+
+### Search Console and Bing Webmaster verification
+
+The verification meta tags are configured through public environment variables / repository
+variables (they are not secrets):
+
+```bash
+gh variable set WEBSITE_GOOGLE_SITE_VERIFICATION --repo davematias/provisionless --body <token>
+gh variable set WEBSITE_BING_SITE_VERIFICATION --repo davematias/provisionless --body <token>
+```
+
+The workflow maps them to `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` and
+`NEXT_PUBLIC_BING_SITE_VERIFICATION` for the build, live verifier, and Lambdas. For a manual
+deploy, export the same variables before running `npm run website:deploy`. Leaving them unset is
+fine; the meta tags are simply omitted.
+
+1. **Google Search Console**: add a URL-prefix property for `https://provisionless.dev` (or a
+   Domain property via DNS). Choose **HTML tag** verification, copy only the `content` value from
+   the tag, and store it as `WEBSITE_GOOGLE_SITE_VERIFICATION`. Redeploy, then click **Verify**.
+2. **Bing Webmaster Tools**: add `https://provisionless.dev` (you can import from Search Console).
+   Choose **HTML meta tag** verification, copy the `content` value into
+   `WEBSITE_BING_SITE_VERIFICATION`, redeploy, and click **Verify**.
+3. Submit `https://provisionless.dev/sitemap.xml` in both Search Console (Sitemaps) and Bing
+   Webmaster Tools (Sitemaps). Verification and sitemap submission are completed once the live
+   domain has the tokens deployed and the property shows as verified.
+
+### Live verification
+
+`npm run verify:aws --workspace=@provisionless/website -- --domain provisionless.dev --canonical-host provisionless.dev`
+now also checks `sitemap.xml`, `robots.txt`, canonical links, unique titles/descriptions, Open
+Graph/Twitter fields, JSON-LD types, docs heading hierarchy, 404 `noindex`, and any configured
+verification meta tags. To check a local production build while still expecting the production
+URLs, pass `--fetch-url http://localhost:3100` with the same `NEXT_PUBLIC_SITE_URL` and SEO env
+values used for the build:
+
+```bash
+NEXT_PUBLIC_SITE_URL=https://provisionless.dev npm run build --workspace=@provisionless/website
+npm run start --workspace=@provisionless/website -- -p 3100 &
+npm run verify:aws --workspace=@provisionless/website -- \
+  --domain provisionless.dev --canonical-host provisionless.dev --fetch-url http://localhost:3100
+```
 
 ## Analytics (GA4)
 
