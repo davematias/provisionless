@@ -785,19 +785,33 @@ async function getFunctionCode(
   return result.FunctionCode ? Buffer.from(result.FunctionCode).toString("utf8") : undefined;
 }
 
+/**
+ * LIVE CloudFront function statuses that mean publishing finished. A published function is
+ * `UNASSOCIATED` until a distribution uses it, then moves to `ASSOCIATED`/`DEPLOYED`; it never
+ * needs to reach `DEPLOYED` before the distribution is created.
+ */
+const LIVE_FUNCTION_READY_STATUSES = ["UNASSOCIATED", "ASSOCIATED", "DEPLOYED"] as const;
+
+export function isLiveFunctionReady(status: string | undefined): boolean {
+  return (
+    status !== undefined && (LIVE_FUNCTION_READY_STATUSES as readonly string[]).includes(status)
+  );
+}
+
 async function waitForFunctionStage(
   state: DeployState,
   name: string,
   stage: "DEVELOPMENT" | "LIVE",
-  target: string,
+  targets: string | readonly string[],
   attempts = 30,
 ): Promise<FunctionStageInfo> {
+  const accepted = typeof targets === "string" ? [targets] : targets;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     const info = await describeFunctionStage(state, name, stage);
     if (!info) {
       throw new Error(`CloudFront function ${name} disappeared`);
     }
-    if (info.status === target) {
+    if (info.status !== undefined && accepted.includes(info.status)) {
       return info;
     }
     if (info.status === "INVALID") {
@@ -805,7 +819,9 @@ async function waitForFunctionStage(
     }
     await sleep(2000);
   }
-  throw new Error(`Timed out waiting for CloudFront function ${name} to be ${target}`);
+  throw new Error(
+    `Timed out waiting for CloudFront function ${name} (${stage}) to be ${accepted.join(" or ")}`,
+  );
 }
 
 async function ensureRedirectFunction(state: DeployState): Promise<string> {
@@ -850,7 +866,7 @@ async function ensureRedirectFunction(state: DeployState): Promise<string> {
     await state.clients.cloudfront.send(
       new PublishFunctionCommand({ Name: name, IfMatch: unpublished.eTag }),
     );
-    await waitForFunctionStage(state, name, "LIVE", "DEPLOYED");
+    await waitForFunctionStage(state, name, "LIVE", LIVE_FUNCTION_READY_STATUSES);
   }
   return arn;
 }
