@@ -76,7 +76,7 @@ import {
 import { GetCallerIdentityCommand, STSClient } from "@aws-sdk/client-sts";
 
 import { CloudflareDns, type ValidationRecord } from "./cloudflare.ts";
-import type { WebsiteDeployConfig } from "./config.ts";
+import { analyticsLambdaEnvironment, type WebsiteDeployConfig } from "./config.ts";
 import {
   buildOrigins,
   buildWebsiteDistributionConfig,
@@ -1106,6 +1106,8 @@ async function runDeploy(
 
   const roleArn = await ensureLambdaRole(state);
   const commonEnv: Record<string, string> = {
+    NODE_ENV: "production",
+    ...analyticsLambdaEnvironment(),
     CACHE_BUCKET_NAME: names.assetsBucket,
     CACHE_BUCKET_REGION: config.region,
     CACHE_DYNAMO_TABLE: names.tagCacheTable,

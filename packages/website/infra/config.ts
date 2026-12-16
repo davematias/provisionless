@@ -1,4 +1,17 @@
+import { resolveAnalyticsConfig } from "../src/lib/analytics.ts";
+
 export const DEFAULT_REGION = "us-east-1";
+
+/**
+ * Build/run-time GA4 variable passed to the website Lambda so the layout can resolve the
+ * measurement ID consistently in both prerendered and server-rendered responses.
+ */
+export function analyticsLambdaEnvironment(
+  env: Record<string, string | undefined> = process.env,
+): Record<string, string> {
+  const analytics = resolveAnalyticsConfig({ ...env, NODE_ENV: "production" });
+  return analytics.measurementId ? { NEXT_PUBLIC_GA_MEASUREMENT_ID: analytics.measurementId } : {};
+}
 
 export interface WebsiteDeployConfig {
   /** Registrable domain / Cloudflare zone, for example `provisionless.dev`. */

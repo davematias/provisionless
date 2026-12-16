@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   DEFAULT_REGION,
+  analyticsLambdaEnvironment,
   deriveAlternateHost,
   normalizeHostname,
   parseDeployArgs,
@@ -36,6 +37,19 @@ describe("deriveAlternateHost", () => {
     expect(() => deriveAlternateHost("provisionless.dev", "docs.provisionless.dev")).toThrow(
       /Canonical host must be/,
     );
+  });
+});
+
+describe("analyticsLambdaEnvironment", () => {
+  it("passes a normalized measurement ID to the Lambda whenever one is configured", () => {
+    expect(analyticsLambdaEnvironment({ NEXT_PUBLIC_GA_MEASUREMENT_ID: " g-dvr23rvkrs " })).toEqual(
+      { NEXT_PUBLIC_GA_MEASUREMENT_ID: "G-DVR23RVKRS" },
+    );
+  });
+
+  it("omits the variable when unset or invalid", () => {
+    expect(analyticsLambdaEnvironment({})).toEqual({});
+    expect(analyticsLambdaEnvironment({ NEXT_PUBLIC_GA_MEASUREMENT_ID: "not-ga" })).toEqual({});
   });
 });
 
