@@ -43,13 +43,21 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+const HTML_ENTITIES: Record<string, string> = {
+  "&amp;": "&",
+  "&quot;": '"',
+  "&#x27;": "'",
+  "&#39;": "'",
+  "&lt;": "<",
+  "&gt;": ">",
+};
+
 function decodeHtml(value: string): string {
-  return value
-    .replace(/&amp;/g, "&")
-    .replace(/&quot;/g, '"')
-    .replace(/&#x27;|&#39;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">");
+  // Decode in a single pass so encoded entities such as `&amp;quot;` are not decoded twice.
+  return value.replace(
+    /&(?:amp|quot|#x27|#39|lt|gt);/g,
+    (entity) => HTML_ENTITIES[entity] ?? entity,
+  );
 }
 
 function parseAttributes(tag: string): Record<string, string> {

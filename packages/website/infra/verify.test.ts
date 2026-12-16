@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { securityHeaders } from "../src/lib/security-headers.ts";
-import { verifyWebsite } from "./verify.ts";
+import { extractMetaTags, verifyWebsite } from "./verify.ts";
 
 const CANONICAL = "https://provisionless.dev";
 
@@ -135,6 +135,15 @@ function successfulFetch(
     );
   };
 }
+
+describe("extractMetaTags", () => {
+  it("decodes HTML entities in one pass without double-unescaping", () => {
+    const meta = extractMetaTags(
+      '<meta name="description" content="a &amp; &quot;quoted&quot; &amp;quot; literal &amp;lt;"/>',
+    );
+    expect(meta.get("description")).toBe('a & "quoted" &quot; literal &lt;');
+  });
+});
 
 describe("verifyWebsite", () => {
   it("passes when pages, metadata, JSON-LD, sitemap, robots, 404, security headers, and redirects work", async () => {
