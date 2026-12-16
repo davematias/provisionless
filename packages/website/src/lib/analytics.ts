@@ -68,7 +68,7 @@ export function measurementScriptUrl(measurementId: string): string {
 }
 
 interface AnalyticsWindow extends Window {
-  dataLayer?: unknown[][];
+  dataLayer?: unknown[];
   gtag?: (...args: unknown[]) => void;
   [key: string]: unknown;
 }
@@ -92,8 +92,10 @@ function ensureGtag(doc: Document): (...args: unknown[]) => void {
   }
   if (!view.gtag) {
     const dataLayer = view.dataLayer;
-    view.gtag = (...args: unknown[]) => {
-      dataLayer.push(args);
+    // gtag.js only processes the Arguments object from a classic function call; arrays pushed
+    // by rest-parameter arrows are silently ignored, so keep the canonical snippet shape.
+    view.gtag = function gtag() {
+      dataLayer.push(arguments);
     };
   }
   return view.gtag;

@@ -11,7 +11,7 @@ import { SiteAnalytics } from "./site-analytics.tsx";
 const MEASUREMENT_ID = "G-TEST123456";
 
 type TestWindow = Window & {
-  dataLayer?: unknown[][];
+  dataLayer?: unknown[];
   gtag?: (...args: unknown[]) => void;
   [key: string]: unknown;
 };
@@ -21,7 +21,9 @@ function testWindow(): TestWindow {
 }
 
 function events(): unknown[][] {
-  return (testWindow().dataLayer ?? []).filter((entry) => entry[0] === "event");
+  return (testWindow().dataLayer ?? [])
+    .map((entry) => Array.from(entry as ArrayLike<unknown>))
+    .filter((entry) => entry[0] === "event");
 }
 
 beforeEach(() => {

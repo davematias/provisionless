@@ -21,7 +21,7 @@ import {
 const MEASUREMENT_ID = "G-TEST123456";
 
 type TestWindow = Window & {
-  dataLayer?: unknown[][];
+  dataLayer?: unknown[];
   gtag?: (...args: unknown[]) => void;
   [key: string]: unknown;
 };
@@ -125,9 +125,13 @@ describe("consent-gated gtag loading", () => {
 
     const dataLayer = testWindow().dataLayer ?? [];
     expect(dataLayer).toHaveLength(2);
-    expect(dataLayer[0]?.[0]).toBe("js");
-    expect(dataLayer[0]?.[1]).toBeInstanceOf(Date);
-    expect(dataLayer[1]).toEqual([
+    // gtag.js ignores Array entries; the queued commands must be Arguments objects.
+    expect(Array.isArray(dataLayer[0])).toBe(false);
+    expect(Array.isArray(dataLayer[1])).toBe(false);
+    const first = Array.from(dataLayer[0] as ArrayLike<unknown>);
+    expect(first[0]).toBe("js");
+    expect(first[1]).toBeInstanceOf(Date);
+    expect(Array.from(dataLayer[1] as ArrayLike<unknown>)).toEqual([
       "config",
       MEASUREMENT_ID,
       {
@@ -145,7 +149,7 @@ describe("consent-gated gtag loading", () => {
     enableAnalytics(MEASUREMENT_ID);
     trackPageView(MEASUREMENT_ID);
 
-    expect(testWindow().dataLayer?.at(-1)).toEqual([
+    expect(Array.from(testWindow().dataLayer?.at(-1) as ArrayLike<unknown>)).toEqual([
       "event",
       "page_view",
       {
@@ -162,7 +166,7 @@ describe("consent-gated gtag loading", () => {
     disableAnalytics(MEASUREMENT_ID);
 
     expect(testWindow()[`ga-disable-${MEASUREMENT_ID}`]).toBe(true);
-    expect(testWindow().dataLayer?.at(-1)).toEqual([
+    expect(Array.from(testWindow().dataLayer?.at(-1) as ArrayLike<unknown>)).toEqual([
       "consent",
       "update",
       {
@@ -230,7 +234,7 @@ describe("CTA event resolution", () => {
     anchor.textContent = "Docs";
 
     expect(trackCtaClick(MEASUREMENT_ID, anchor)?.eventName).toBe(DOCS_CTA_EVENT);
-    expect(testWindow().dataLayer?.at(-1)).toEqual([
+    expect(Array.from(testWindow().dataLayer?.at(-1) as ArrayLike<unknown>)).toEqual([
       "event",
       DOCS_CTA_EVENT,
       {
