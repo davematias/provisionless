@@ -28,7 +28,13 @@ it("renders the site name, docs and GitHub links, and theme toggle", () => {
   );
 
   expect(screen.getByRole("link", { name: "Provisionless" }).getAttribute("href")).toBe("/");
-  expect(screen.getByRole("link", { name: "Docs" }).getAttribute("href")).toBe(DOCS_URL);
-  expect(screen.getByRole("link", { name: "GitHub" }).getAttribute("href")).toBe(GITHUB_URL);
+  const docs = screen.getByRole("link", { name: "Docs" });
+  expect(docs.getAttribute("href")).toBe(DOCS_URL);
+  expect(docs.getAttribute("data-analytics-event")).toBe("docs_cta_click");
+  expect(docs.getAttribute("data-analytics-location")).toBe("header");
+  const github = screen.getByRole("link", { name: "GitHub" });
+  expect(github.getAttribute("href")).toBe(GITHUB_URL);
+  expect(github.getAttribute("data-analytics-event")).toBe("outbound_github_click");
+  expect(github.getAttribute("data-analytics-location")).toBe("header");
   expect(screen.getByRole("button", { name: "Toggle dark mode" })).toBeDefined();
 });

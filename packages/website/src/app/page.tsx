@@ -33,12 +33,24 @@ export default function HomePage() {
         </p>
         <div className="flex flex-wrap gap-3">
           <Button asChild size="lg">
-            <a href={site.githubUrl} target="_blank" rel="noreferrer">
+            <a
+              href={site.githubUrl}
+              target="_blank"
+              rel="noreferrer"
+              data-analytics-event="outbound_github_click"
+              data-analytics-location="home_hero"
+            >
               View on GitHub
             </a>
           </Button>
           <Button asChild variant="outline" size="lg">
-            <Link href={DOCS_URL}>Read the docs</Link>
+            <Link
+              href={DOCS_URL}
+              data-analytics-event="docs_cta_click"
+              data-analytics-location="home_hero"
+            >
+              Read the docs
+            </Link>
           </Button>
         </div>
       </section>

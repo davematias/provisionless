@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { securityHeaders } from "../src/lib/security-headers.ts";
 import { verifyWebsite } from "./verify.ts";
 
-function successHeaders(): Headers {
+function successHeaders(analytics = false): Headers {
   const headers = new Headers();
-  for (const header of securityHeaders({ isDevelopment: false })) {
+  for (const header of securityHeaders({ isDevelopment: false, analytics })) {
     headers.set(header.key, header.value);
   }
   return headers;
@@ -98,6 +98,41 @@ describe("verifyWebsite", () => {
       ok: false,
       detail: expect.stringContaining("expected 301"),
     });
+  });
+
+  it("expects the GA4 CSP origins when analytics verification is enabled", async () => {
+    const withAnalytics = await verifyWebsite({
+      canonicalUrl: "https://provisionless.dev",
+      analytics: true,
+      fetchImpl: async (input) => {
+        const url = new URL(input);
+        if (url.pathname === "/api/search") {
+          const headers = successHeaders(true);
+          headers.set("content-type", "application/json");
+          return new Response("[]", { status: 200, headers });
+        }
+        return responseWithHeaders("ok", 200, successHeaders(true));
+      },
+    });
+    expect(withAnalytics.ok).toBe(true);
+
+    const withoutAnalytics = await verifyWebsite({
+      canonicalUrl: "https://provisionless.dev",
+      analytics: true,
+      fetchImpl: async (input) => {
+        const url = new URL(input);
+        if (url.pathname === "/api/search") {
+          const headers = successHeaders(false);
+          headers.set("content-type", "application/json");
+          return new Response("[]", { status: 200, headers });
+        }
+        return responseWithHeaders("ok", 200, successHeaders(false));
+      },
+    });
+    expect(withoutAnalytics.ok).toBe(false);
+    expect(
+      withoutAnalytics.checks.find((check) => check.name === "security headers on /"),
+    ).toMatchObject({ ok: false, detail: expect.stringContaining("Content-Security-Policy") });
   });
 
   it("captures network errors per check", async () => {

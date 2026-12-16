@@ -1,6 +1,11 @@
 export interface SecurityHeaderOptions {
   /** Allows the extra eval and websocket sources Next.js development needs. Defaults to false. */
   isDevelopment?: boolean;
+  /**
+   * Allows the Google Tag Manager and Google Analytics origins needed by consent-gated GA4.
+   * Defaults to false so builds without analytics keep the stricter policy.
+   */
+  analytics?: boolean;
 }
 
 /** A single response header, shaped for Next.js's `headers()` configuration. */
@@ -11,14 +16,30 @@ export interface SecurityHeader {
 
 function contentSecurityPolicy(options: SecurityHeaderOptions): string {
   const isDevelopment = options.isDevelopment ?? false;
+  const analytics = options.analytics ?? false;
   const scriptSources = ["'self'", "'unsafe-inline'"];
   if (isDevelopment) {
     scriptSources.push("'unsafe-eval'");
+  }
+  if (analytics) {
+    scriptSources.push("https://*.googletagmanager.com");
+  }
+
+  const imgSources = ["'self'", "data:", "blob:"];
+  if (analytics) {
+    imgSources.push("https://*.google-analytics.com", "https://*.googletagmanager.com");
   }
 
   const connectSources = ["'self'"];
   if (isDevelopment) {
     connectSources.push("ws://localhost:*", "http://localhost:*");
+  }
+  if (analytics) {
+    connectSources.push(
+      "https://*.google-analytics.com",
+      "https://*.analytics.google.com",
+      "https://*.googletagmanager.com",
+    );
   }
 
   return [
@@ -29,7 +50,7 @@ function contentSecurityPolicy(options: SecurityHeaderOptions): string {
     "form-action 'self'",
     `script-src ${scriptSources.join(" ")}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    `img-src ${imgSources.join(" ")}`,
     "font-src 'self' data:",
     `connect-src ${connectSources.join(" ")}`,
     "manifest-src 'self'",
