@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.6.0](https://github.com/davematias/provisionless/compare/provisionless-monorepo-v0.5.0...provisionless-monorepo-v0.6.0) (2026-12-17)
+
+
+### Features
+
+* **cli:** add Cloudflare DNS support to deploy ([#150](https://github.com/davematias/provisionless/issues/150)) ([567084a](https://github.com/davematias/provisionless/commit/567084a4efd8dfd76a35b01b4bba82814ac867d0))
+* **website:** add AWS deployment infrastructure and workflow ([#145](https://github.com/davematias/provisionless/issues/145)) ([7468133](https://github.com/davematias/provisionless/commit/7468133af32efff45cc1a3fcf100f542c2331d2e))
+* **website:** add consent-gated GA4 analytics ([#147](https://github.com/davematias/provisionless/issues/147)) ([e17fb23](https://github.com/davematias/provisionless/commit/e17fb23529536b93c1ad5d5566ba5e3d977bacf1))
+* **website:** add Fumadocs documentation section ([#139](https://github.com/davematias/provisionless/issues/139)) ([35b01c9](https://github.com/davematias/provisionless/commit/35b01c9d90b689e9459eda14477bcab9c0997265))
+* **website:** add llms.txt and Markdown docs output ([#142](https://github.com/davematias/provisionless/issues/142)) ([f8b29b0](https://github.com/davematias/provisionless/commit/f8b29b07247f0aa5ec9bf69ff0c5c015312c138d))
+* **website:** add SEO metadata and fix GA4 command queueing ([#149](https://github.com/davematias/provisionless/issues/149)) ([33fff35](https://github.com/davematias/provisionless/commit/33fff35a96a36d2ffa37337e39c2ef3af5916089))
+
+
+### Bug Fixes
+
+* **cli:** retry transient e2e verification failures ([#152](https://github.com/davematias/provisionless/issues/152)) ([c43c9e3](https://github.com/davematias/provisionless/commit/c43c9e39b8f0fbd2322d849e4534fd8b7c571ae0))
+* **design-system:** prevent theme hydration mismatch ([#143](https://github.com/davematias/provisionless/issues/143)) ([8e8147c](https://github.com/davematias/provisionless/commit/8e8147ce984c982bfcbaa10d88920489356aa3f4))
+* **security:** address dependency and CodeQL alerts ([#144](https://github.com/davematias/provisionless/issues/144)) ([08533da](https://github.com/davematias/provisionless/commit/08533da18985e9e3fb6f6b2815e0191d3d915783))
+* **website:** accept unassociated CloudFront function after publish ([#146](https://github.com/davematias/provisionless/issues/146)) ([d53fca9](https://github.com/davematias/provisionless/commit/d53fca981eacd3534d4bf0ba62f74b63d08d56f1))
+* **website:** resolve GA measurement ID at Lambda runtime ([#148](https://github.com/davematias/provisionless/issues/148)) ([7b5b60b](https://github.com/davematias/provisionless/commit/7b5b60b4fd05823f5202990be4e1551b47ae0353))
+
 ## [0.5.0](https://github.com/davematias/provisionless/compare/provisionless-monorepo-v0.4.0...provisionless-monorepo-v0.5.0) (2026-12-14)
 
 
