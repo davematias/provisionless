@@ -7,6 +7,18 @@ command, `provisionless-vX.Y.Z` release tags, and deploy artifact names are unch
 upgrade with `npm install -g @provisionless/cli` (or `npx @provisionless/cli`); the old
 `provisionless` package is deprecated and receives no further versions.
 
+## [0.5.0](https://github.com/davematias/provisionless/compare/provisionless-v0.4.0...provisionless-v0.5.0) (2026-12-17)
+
+
+### Features
+
+* **cli:** add Cloudflare DNS support to deploy ([#150](https://github.com/davematias/provisionless/issues/150)) ([567084a](https://github.com/davematias/provisionless/commit/567084a4efd8dfd76a35b01b4bba82814ac867d0))
+
+
+### Bug Fixes
+
+* **cli:** retry transient e2e verification failures ([#152](https://github.com/davematias/provisionless/issues/152)) ([c43c9e3](https://github.com/davematias/provisionless/commit/c43c9e39b8f0fbd2322d849e4534fd8b7c571ae0))
+
 ## [0.4.0](https://github.com/davematias/provisionless/compare/provisionless-v0.3.0...provisionless-v0.4.0) (2026-12-14)
 
 
