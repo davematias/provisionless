@@ -15,6 +15,30 @@ export interface DeploymentCheckOptions {
 
 export interface VerifyOptions extends DeploymentCheckOptions {
   fetch?: Fetch;
+  /** Seconds to retry transient API propagation/network failures; defaults to 60. */
+  retrySeconds?: number;
+  /** Injectable sleep/clock used by tests to exercise retries without waiting. */
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
+}
+
+function defaultSleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+/**
+ * Newly created API Gateway endpoints can briefly return 404 (or 5xx/network errors) while the
+ * default stage propagates. Retry only these transient failures, not malformed responses.
+ */
+function isTransientVerificationError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return (
+    error instanceof TypeError ||
+    /returned HTTP (404|429|5\d\d)\b/u.test(message) ||
+    /fetch failed|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|UND_ERR/u.test(message)
+  );
 }
 
 function trimTrailingSlash(url: string): string {
@@ -121,19 +145,35 @@ export async function verifyAdmin(
   }
 }
 
-/** Runs every end-to-end deployment check and throws on the first failure. */
+/**
+ * Runs every end-to-end deployment check, retrying transient propagation failures until the retry
+ * window (default 60 seconds) expires, then throws the last error.
+ */
 export async function verifyDeployment(options: VerifyOptions): Promise<void> {
   const request = options.fetch ?? fetch;
-  await verifyOpenApi(options.apiUrl, request);
-  await verifyLogin(options, request);
-  if (!options.skipAdmin) {
-    await verifyAdmin(options, request);
+  const sleep = options.sleep ?? defaultSleep;
+  const now = options.now ?? Date.now;
+  const deadline = now() + Math.max(0, options.retrySeconds ?? 60) * 1000;
+  for (;;) {
+    try {
+      await verifyOpenApi(options.apiUrl, request);
+      await verifyLogin(options, request);
+      if (!options.skipAdmin) {
+        await verifyAdmin(options, request);
+      }
+      return;
+    } catch (error) {
+      if (!isTransientVerificationError(error) || now() >= deadline) {
+        throw error;
+      }
+      await sleep(2000);
+    }
   }
 }
 
-function parseArguments(argv: readonly string[]): DeploymentCheckOptions {
+function parseArguments(argv: readonly string[]): VerifyOptions {
   const values = new Map<string, string>();
-  const names = new Set(["--api-url", "--admin-url", "--username", "--password"]);
+  const names = new Set(["--api-url", "--admin-url", "--username", "--password", "--wait-seconds"]);
   let skipAdmin = false;
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -159,10 +199,15 @@ function parseArguments(argv: readonly string[]): DeploymentCheckOptions {
   const password = values.get("--password");
   if (!apiUrl || !username || !password || (!skipAdmin && !adminUrl)) {
     throw new Error(
-      "Usage: e2e-verify.js --api-url <url> [--admin-url <url>] --username <name> --password <password> [--skip-admin]",
+      "Usage: e2e-verify.js --api-url <url> [--admin-url <url>] --username <name> --password <password> [--skip-admin] [--wait-seconds <seconds>]",
     );
   }
-  return { apiUrl, adminUrl: adminUrl ?? "", username, password, skipAdmin };
+  const waitRaw = values.get("--wait-seconds");
+  const retrySeconds = waitRaw === undefined ? 60 : Number(waitRaw);
+  if (!Number.isFinite(retrySeconds) || retrySeconds < 0) {
+    throw new Error(`Invalid --wait-seconds value: ${waitRaw}`);
+  }
+  return { apiUrl, adminUrl: adminUrl ?? "", username, password, skipAdmin, retrySeconds };
 }
 
 const invoked = process.argv[1];

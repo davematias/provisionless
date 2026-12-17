@@ -161,6 +161,91 @@ it("runs every deployment check", async () => {
   ]);
 });
 
+it("retries transient 404s while a new API Gateway stage propagates", async () => {
+  let apiCalls = 0;
+  const sleeps: number[] = [];
+  let clock = 0;
+  const request: Fetch = async (url) => {
+    if (url.endsWith("/openapi.json")) {
+      apiCalls += 1;
+      if (apiCalls === 1) {
+        return new Response("Not Found", { status: 404 });
+      }
+      return json({ openapi: "3.0.3", paths: { "/health": {} } });
+    }
+    return json({ user: { username: "e2e-admin" } });
+  };
+
+  await verifyDeployment({
+    apiUrl: API_URL,
+    adminUrl: ADMIN_URL,
+    username: "e2e-admin",
+    password: "secret",
+    skipAdmin: true,
+    fetch: request,
+    retrySeconds: 30,
+    sleep: async (ms) => {
+      sleeps.push(ms);
+      clock += ms;
+    },
+    now: () => clock,
+  });
+
+  expect(apiCalls).toBe(2);
+  expect(sleeps).toEqual([2000]);
+});
+
+it("does not retry non-transient verification failures", async () => {
+  let calls = 0;
+  let slept = false;
+  const request: Fetch = async () => {
+    calls += 1;
+    return json({ openapi: "2.0", paths: { "/health": {} } });
+  };
+
+  await expect(
+    verifyDeployment({
+      apiUrl: API_URL,
+      adminUrl: ADMIN_URL,
+      username: "e2e-admin",
+      password: "secret",
+      skipAdmin: true,
+      fetch: request,
+      retrySeconds: 30,
+      sleep: async () => {
+        slept = true;
+      },
+    }),
+  ).rejects.toThrow(/expected 3\.0\.3/u);
+  expect(calls).toBe(1);
+  expect(slept).toBe(false);
+});
+
+it("stops retrying transient failures after the wait window", async () => {
+  let calls = 0;
+  let clock = 0;
+  const request: Fetch = async () => {
+    calls += 1;
+    return new Response("Not Found", { status: 404 });
+  };
+
+  await expect(
+    verifyDeployment({
+      apiUrl: API_URL,
+      username: "e2e-admin",
+      password: "secret",
+      skipAdmin: true,
+      fetch: request,
+      retrySeconds: 5,
+      sleep: async (ms) => {
+        clock += ms;
+      },
+      now: () => clock,
+    }),
+  ).rejects.toThrow(/returned HTTP 404/u);
+  expect(calls).toBe(4);
+});
+
 it("skips the admin checks for API-only deployments", async () => {
   const calls: string[] = [];
   const request: Fetch = async (url) => {
