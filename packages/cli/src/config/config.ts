@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { isValidEmailAddress } from "@provisionless/core";
 
+import { isValidCloudflareZone } from "../aws/cloudflare.ts";
 import { DEFAULT_LOG_RETENTION, validateLogRetention } from "../aws/logs.ts";
 import { isValidAppPrefix } from "../aws/names.ts";
 import type { Logger } from "../util/log.ts";
@@ -31,6 +32,7 @@ export interface ProvisionlessConfig {
   adminDomain?: string;
   apiDomain?: string;
   hostedZone?: string;
+  cloudflareZone?: string;
   adminCertificateArn?: string;
   apiCertificateArn?: string;
   jwtSecret?: string;
@@ -150,6 +152,7 @@ export interface DomainConfig {
   adminDomain?: string;
   apiDomain?: string;
   hostedZone?: string;
+  cloudflareZone?: string;
 }
 
 export function isValidDomain(domain: string): boolean {
@@ -167,6 +170,16 @@ function validateDomains(config: DomainConfig): void {
       throw new Error(`Invalid ${label} "${value}".`);
     }
   }
+  if (config.cloudflareZone !== undefined && !isValidCloudflareZone(config.cloudflareZone.trim())) {
+    throw new Error(
+      `Invalid Cloudflare zone "${config.cloudflareZone}". Use a zone name or a 32-character zone id.`,
+    );
+  }
+  if (config.hostedZone !== undefined && config.cloudflareZone !== undefined) {
+    throw new Error(
+      "Cannot combine --hosted-zone with --cloudflare-zone. Choose one DNS provider.",
+    );
+  }
 }
 
 export interface ResolveDomainsOptions {
@@ -174,6 +187,7 @@ export interface ResolveDomainsOptions {
   adminDomain?: string;
   apiDomain?: string;
   hostedZone?: string;
+  cloudflareZone?: string;
   noDomains?: boolean;
   ask: Ask;
   log: Logger;
@@ -185,27 +199,47 @@ export async function resolveDomains(options: ResolveDomainsOptions): Promise<Do
     if (
       options.adminDomain !== undefined ||
       options.apiDomain !== undefined ||
-      options.hostedZone !== undefined
+      options.hostedZone !== undefined ||
+      options.cloudflareZone !== undefined
     ) {
       throw new Error(
-        "Cannot combine --no-domains with --admin-domain, --api-domain, or --hosted-zone.",
+        "Cannot combine --no-domains with --admin-domain, --api-domain, --hosted-zone, or --cloudflare-zone.",
       );
     }
     options.log("skipping custom domain configuration");
     return {};
   }
 
+  if (options.hostedZone !== undefined && options.cloudflareZone !== undefined) {
+    throw new Error(
+      "Cannot combine --hosted-zone with --cloudflare-zone. Choose one DNS provider.",
+    );
+  }
+
   const existing = loadConfig(options.repoRoot);
   const hasFlag =
     options.adminDomain !== undefined ||
     options.apiDomain !== undefined ||
-    options.hostedZone !== undefined;
+    options.hostedZone !== undefined ||
+    options.cloudflareZone !== undefined;
 
   if (hasFlag) {
     const config: DomainConfig = {
       adminDomain: options.adminDomain ?? existing?.adminDomain,
       apiDomain: options.apiDomain ?? existing?.apiDomain,
-      hostedZone: options.hostedZone ?? existing?.hostedZone,
+      // Passing one provider flag switches providers and clears any previously saved other provider.
+      hostedZone:
+        options.hostedZone !== undefined
+          ? options.hostedZone
+          : options.cloudflareZone !== undefined
+            ? undefined
+            : existing?.hostedZone,
+      cloudflareZone:
+        options.cloudflareZone !== undefined
+          ? options.cloudflareZone.trim()
+          : options.hostedZone !== undefined
+            ? undefined
+            : existing?.cloudflareZone,
     };
     validateDomains(config);
     if (options.persist) {
@@ -213,6 +247,7 @@ export async function resolveDomains(options: ResolveDomainsOptions): Promise<Do
         adminDomain: config.adminDomain,
         apiDomain: config.apiDomain,
         hostedZone: config.hostedZone,
+        cloudflareZone: config.cloudflareZone,
       });
     }
     return config;
@@ -227,22 +262,31 @@ export async function resolveDomains(options: ResolveDomainsOptions): Promise<Do
       .join(", ");
     const reuse = await confirm(options.ask, `Reuse saved domains (${summary})?`, true);
     if (reuse) {
-      return {
+      const config: DomainConfig = {
         adminDomain: existing.adminDomain,
         apiDomain: existing.apiDomain,
         hostedZone: existing.hostedZone,
+        cloudflareZone: existing.cloudflareZone,
       };
+      validateDomains(config);
+      return config;
     }
   }
 
   const adminAnswer = (await options.ask("Admin domain (blank for none): ")).trim();
   const apiAnswer = (await options.ask("API domain (blank for none): ")).trim();
   const zoneAnswer = (await options.ask("Route 53 hosted zone id or name (optional): ")).trim();
+  const cloudflareAnswer = (await options.ask("Cloudflare zone id or name (optional): ")).trim();
+
+  if (zoneAnswer && cloudflareAnswer) {
+    throw new Error("Configure either a Route 53 hosted zone or a Cloudflare zone, not both.");
+  }
 
   const config: DomainConfig = {
     adminDomain: adminAnswer || undefined,
     apiDomain: apiAnswer || undefined,
     hostedZone: zoneAnswer || undefined,
+    cloudflareZone: cloudflareAnswer || undefined,
   };
   validateDomains(config);
 
@@ -251,6 +295,7 @@ export async function resolveDomains(options: ResolveDomainsOptions): Promise<Do
       adminDomain: config.adminDomain,
       apiDomain: config.apiDomain,
       hostedZone: config.hostedZone,
+      cloudflareZone: config.cloudflareZone,
     });
     options.log(`saved domain settings to ${CONFIG_FILE}`);
   }

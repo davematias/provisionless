@@ -181,6 +181,138 @@ it("rejects an invalid domain", async () => {
   ).rejects.toThrow();
 });
 
+it("saves and reuses a Cloudflare zone without persisting a token", async () => {
+  const repo = tempRepo();
+  const previousToken = process.env.CLOUDFLARE_API_TOKEN;
+  process.env.CLOUDFLARE_API_TOKEN = "cf-secret-token";
+  try {
+    const domains = await resolveDomains({
+      repoRoot: repo,
+      adminDomain: "admin.example.com",
+      apiDomain: "api.example.com",
+      cloudflareZone: "example.com",
+      ask: async () => "",
+      log: noop,
+      persist: true,
+    });
+
+    expect(domains).toEqual({
+      adminDomain: "admin.example.com",
+      apiDomain: "api.example.com",
+      hostedZone: undefined,
+      cloudflareZone: "example.com",
+    });
+    expect(loadConfig(repo)?.cloudflareZone).toBe("example.com");
+    expect(JSON.stringify(loadConfig(repo))).not.toContain("cf-secret-token");
+
+    const reused = await resolveDomains({
+      repoRoot: repo,
+      ask: async () => "y",
+      log: noop,
+      persist: true,
+    });
+    expect(reused).toMatchObject({
+      adminDomain: "admin.example.com",
+      apiDomain: "api.example.com",
+      cloudflareZone: "example.com",
+      hostedZone: undefined,
+    });
+  } finally {
+    if (previousToken === undefined) {
+      delete process.env.CLOUDFLARE_API_TOKEN;
+    } else {
+      process.env.CLOUDFLARE_API_TOKEN = previousToken;
+    }
+  }
+});
+
+it("rejects combining Route 53 and Cloudflare zones", async () => {
+  await expect(
+    resolveDomains({
+      repoRoot: tempRepo(),
+      adminDomain: "admin.example.com",
+      hostedZone: "Z0123456789",
+      cloudflareZone: "example.com",
+      ask: async () => "",
+      log: noop,
+      persist: true,
+    }),
+  ).rejects.toThrow(/Cannot combine --hosted-zone with --cloudflare-zone/);
+
+  await expect(
+    resolveDomains({
+      repoRoot: tempRepo(),
+      ask: async (question) =>
+        question.startsWith("Route 53")
+          ? "Z9"
+          : question.startsWith("Cloudflare")
+            ? "example.com"
+            : "",
+      log: noop,
+      persist: true,
+    }),
+  ).rejects.toThrow(/either a Route 53 hosted zone or a Cloudflare zone, not both/);
+});
+
+it("rejects combining --no-domains with a Cloudflare zone", async () => {
+  await expect(
+    resolveDomains({
+      repoRoot: tempRepo(),
+      noDomains: true,
+      cloudflareZone: "example.com",
+      ask: async () => "",
+      log: noop,
+      persist: true,
+    }),
+  ).rejects.toThrow(/Cannot combine --no-domains .* --cloudflare-zone/);
+});
+
+it("rejects an invalid Cloudflare zone name or id", async () => {
+  await expect(
+    resolveDomains({
+      repoRoot: tempRepo(),
+      adminDomain: "admin.example.com",
+      cloudflareZone: "not a zone",
+      ask: async () => "",
+      log: noop,
+      persist: true,
+    }),
+  ).rejects.toThrow(/Invalid Cloudflare zone/);
+});
+
+it("switches DNS providers when a different provider flag is passed", async () => {
+  const repo = tempRepo();
+  saveConfig(repo, {
+    appPrefix: "demo",
+    adminDomain: "admin.example.com",
+    hostedZone: "Z0123456789",
+  });
+
+  const cloudflare = await resolveDomains({
+    repoRoot: repo,
+    cloudflareZone: "example.com",
+    ask: async () => "",
+    log: noop,
+    persist: true,
+  });
+  expect(cloudflare.hostedZone).toBeUndefined();
+  expect(cloudflare.cloudflareZone).toBe("example.com");
+  expect(loadConfig(repo)?.hostedZone).toBeUndefined();
+  expect(loadConfig(repo)?.cloudflareZone).toBe("example.com");
+
+  const route53 = await resolveDomains({
+    repoRoot: repo,
+    hostedZone: "Z0123456789",
+    ask: async () => "",
+    log: noop,
+    persist: true,
+  });
+  expect(route53.cloudflareZone).toBeUndefined();
+  expect(route53.hostedZone).toBe("Z0123456789");
+  expect(loadConfig(repo)?.cloudflareZone).toBeUndefined();
+  expect(loadConfig(repo)?.hostedZone).toBe("Z0123456789");
+});
+
 it("uses the --region flag and persists it", async () => {
   const repo = tempRepo();
 

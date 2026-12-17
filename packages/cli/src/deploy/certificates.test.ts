@@ -28,7 +28,14 @@ const noop = (): void => undefined;
 
 interface ContextOptions {
   repoRoot: string;
-  domains?: { adminDomain?: string; apiDomain?: string; hostedZone?: string };
+  domains?: {
+    adminDomain?: string;
+    apiDomain?: string;
+    hostedZone?: string;
+    cloudflareZone?: string;
+  };
+  cloudflare?: DeployContext["cloudflare"];
+  cloudflareZoneId?: string;
   acm?: (command: unknown) => Promise<unknown>;
   acmUsEast1?: (command: unknown) => Promise<unknown>;
   route53?: (command: unknown) => Promise<unknown>;
@@ -47,6 +54,9 @@ function createContext(options: ContextOptions): DeployContext {
     adminDomain: options.domains?.adminDomain,
     apiDomain: options.domains?.apiDomain,
     hostedZone: options.domains?.hostedZone,
+    cloudflareZone: options.domains?.cloudflareZone,
+    cloudflareZoneId: options.cloudflareZoneId,
+    cloudflare: options.cloudflare,
     log: options.log ?? noop,
     clients: {
       acm: { send: options.acm ?? (async () => ({})) },
@@ -217,6 +227,148 @@ it("requests a certificate and creates validation records in the hosted zone", a
   expect(change?.input.HostedZoneId).toBe("Z0123456789");
   expect(change?.input.ChangeBatch?.Changes).toHaveLength(1);
   expect(loadConfig(repo)?.apiCertificateArn).toBe("arn:new");
+});
+
+it("requests certificates and creates validation CNAMEs in Cloudflare", async () => {
+  const repo = tempRepo();
+  saveConfig(repo, {
+    appPrefix: "demo",
+    adminDomain: "example.com",
+    apiDomain: "api.example.com",
+    cloudflareZone: "example.com",
+  });
+
+  const validationCalls: Array<{ zoneId: string; records: unknown[] }> = [];
+  const route53Commands: unknown[] = [];
+  const pending = (arn: string, domain: string, recordName: string, altNames?: string[]) => ({
+    Certificate: {
+      CertificateArn: arn,
+      DomainName: domain,
+      ...(altNames ? { SubjectAlternativeNames: altNames } : {}),
+      Status: "PENDING_VALIDATION",
+      DomainValidationOptions: [
+        {
+          DomainName: domain,
+          ResourceRecord: {
+            Name: recordName,
+            Type: "CNAME",
+            Value: `${recordName.replace(/^_/, "_v").replace(/\.$/, "")}.acm-validations.aws.`,
+          },
+        },
+      ],
+    },
+  });
+  const describeState = new Map<string, number>();
+
+  const respond =
+    (arn: string, baseDomain: string, recordName: string, altNames?: string[]) =>
+    async (command: unknown) => {
+      if (command instanceof ListCertificatesCommand) return { CertificateSummaryList: [] };
+      if (command instanceof RequestCertificateCommand) return { CertificateArn: arn };
+      if (command instanceof DescribeCertificateCommand) {
+        const count = (describeState.get(arn) ?? 0) + 1;
+        describeState.set(arn, count);
+        if (count === 1) {
+          return pending(arn, baseDomain, recordName, altNames);
+        }
+        return {
+          Certificate: {
+            ...issued(arn, baseDomain).Certificate,
+            ...(altNames ? { SubjectAlternativeNames: altNames } : {}),
+          },
+        };
+      }
+      return {};
+    };
+
+  const ctx = createContext({
+    repoRoot: repo,
+    domains: {
+      adminDomain: "example.com",
+      apiDomain: "api.example.com",
+      cloudflareZone: "example.com",
+    },
+    cloudflareZoneId: "zone-1",
+    cloudflare: {
+      resolveZone: async () => ({ id: "zone-1", name: "example.com" }),
+      ensureValidationRecords: async (zoneId, records) => {
+        validationCalls.push({ zoneId, records });
+      },
+      ensureSiteRecords: async () => undefined,
+    },
+    acm: respond("arn:api", "api.example.com", "_x.api.example.com."),
+    acmUsEast1: respond("arn:admin", "example.com", "_x.example.com.", ["www.example.com"]),
+    route53: async (command) => {
+      route53Commands.push(command);
+      return {};
+    },
+  });
+
+  const result = await ensureCertificates(ctx, true);
+
+  expect(result).toEqual({
+    adminCertificateArn: "arn:admin",
+    adminCertificateIssued: true,
+    apiCertificateArn: "arn:api",
+    apiCertificateIssued: true,
+  });
+  expect(route53Commands).toEqual([]);
+  expect(validationCalls).toHaveLength(2);
+  expect(validationCalls[0]).toMatchObject({
+    zoneId: "zone-1",
+    records: [{ name: "_x.example.com.", value: "_vx.example.com.acm-validations.aws." }],
+  });
+  expect(validationCalls[1]).toMatchObject({
+    zoneId: "zone-1",
+    records: [{ name: "_x.api.example.com.", value: "_vx.api.example.com.acm-validations.aws." }],
+  });
+  expect(loadConfig(repo)).toMatchObject({
+    adminCertificateArn: "arn:admin",
+    apiCertificateArn: "arn:api",
+  });
+});
+
+it("plans Cloudflare validation records without network calls during dry-run", async () => {
+  const repo = tempRepo();
+  saveConfig(repo, {
+    appPrefix: "demo",
+    apiDomain: "api.example.com",
+    cloudflareZone: "example.com",
+    apiCertificateArn: "arn:saved",
+  });
+  const logs: string[] = [];
+  const acmCommands: unknown[] = [];
+  const validationCalls: unknown[] = [];
+  const ctx = createContext({
+    repoRoot: repo,
+    domains: { apiDomain: "api.example.com", cloudflareZone: "example.com" },
+    dryRun: true,
+    log: (message) => logs.push(message),
+    cloudflareZoneId: "zone-1",
+    cloudflare: {
+      resolveZone: async () => ({ id: "zone-1", name: "example.com" }),
+      ensureValidationRecords: async (...args) => {
+        validationCalls.push(args);
+      },
+      ensureSiteRecords: async () => undefined,
+    },
+    acm: async (command) => {
+      acmCommands.push(command);
+      return {};
+    },
+  });
+
+  const result = await ensureCertificates(ctx, true);
+
+  expect(result.apiCertificateArn).toBe("arn:saved");
+  expect(result.apiCertificateIssued).toBe(false);
+  expect(acmCommands).toEqual([]);
+  expect(validationCalls).toEqual([]);
+  expect(
+    logs.some((message) =>
+      message.includes("would create Cloudflare DNS validation records for api.example.com"),
+    ),
+  ).toBe(true);
 });
 
 it("prints validation records instead of creating them when no hosted zone is configured", async () => {

@@ -84,6 +84,18 @@ async function configureApiDns(
     await upsertAliasRecords(ctx.clients.route53, hostedZoneId, [domain], target);
     return;
   }
+  if (ctx.cloudflareZone) {
+    if (ctx.dryRun) {
+      ctx.log(`would upsert Cloudflare DNS-only CNAME record for ${domain}`);
+      return;
+    }
+    if (!ctx.cloudflare || ctx.cloudflareZoneId === undefined) {
+      throw new Error("Cloudflare DNS is not configured for this deployment");
+    }
+    ctx.log(`upserting Cloudflare DNS-only CNAME record for ${domain}`);
+    await ctx.cloudflare.ensureSiteRecords(ctx.cloudflareZoneId, [domain], target.dnsName);
+    return;
+  }
   ctx.log(`add A/AAAA alias records in your DNS provider pointing ${domain} to ${target.dnsName}`);
 }
 
@@ -101,6 +113,8 @@ export async function ensureApiDomain(
     ctx.log(`would map API ${apiId} stage $default to ${domain}`);
     if (ctx.hostedZone) {
       ctx.log(`would upsert Route 53 alias records for ${domain}`);
+    } else if (ctx.cloudflareZone) {
+      ctx.log(`would upsert Cloudflare DNS-only CNAME record for ${domain}`);
     } else {
       ctx.log(
         `add A/AAAA alias records in your DNS provider pointing ${domain} to <custom-domain-target>`,

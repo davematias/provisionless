@@ -22,6 +22,10 @@ export function registerDeployCommand(program: Command): void {
     .option("--admin-domain <domain>", "Custom domain for the admin site (prompted when omitted)")
     .option("--api-domain <domain>", "Custom domain for the API (prompted when omitted)")
     .option("--hosted-zone <id-or-name>", "Route 53 hosted zone for automatic DNS records")
+    .option(
+      "--cloudflare-zone <zone-name-or-id>",
+      "Cloudflare zone for automatic DNS records (requires CLOUDFLARE_API_TOKEN)",
+    )
     .option("--no-domains", "Skip custom domain configuration and deploy without domains")
     .option(
       "--no-admin",
@@ -59,6 +63,7 @@ export function registerDeployCommand(program: Command): void {
         adminDomain?: string;
         apiDomain?: string;
         hostedZone?: string;
+        cloudflareZone?: string;
         domains: boolean;
         admin: boolean;
         testUserUsername?: string;
@@ -79,6 +84,7 @@ export function registerDeployCommand(program: Command): void {
           adminDomain: options.adminDomain,
           apiDomain: options.apiDomain,
           hostedZone: options.hostedZone,
+          cloudflareZone: options.cloudflareZone,
           noDomains: options.domains === false,
           noAdmin: options.admin === false,
           testUserUsername: options.testUserUsername,

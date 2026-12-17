@@ -2,6 +2,14 @@ import { GetCallerIdentityCommand } from "@aws-sdk/client-sts";
 
 import { ensureObservability } from "../aws/alarms.ts";
 import { createAwsClients } from "../aws/clients.ts";
+import {
+  CloudflareDns,
+  assertHostnamesInCloudflareZone,
+  isCloudflareZoneId,
+  managedCloudflareHostnames,
+  resolveCloudflareToken,
+  type CloudflareDnsClient,
+} from "../aws/cloudflare.ts";
 import { adminNames, apiNames } from "../aws/names.ts";
 import {
   resolveAlarmEmail,
@@ -98,11 +106,31 @@ export async function deploy(options: DeployOptions): Promise<DeployResult> {
       adminDomain: options.adminDomain,
       apiDomain: options.apiDomain,
       hostedZone: options.hostedZone,
+      cloudflareZone: options.cloudflareZone,
       noDomains: options.noDomains,
       ask: prompter.ask,
       log,
       persist: !options.dryRun,
     });
+
+    let cloudflareClient: CloudflareDnsClient | undefined;
+    let cloudflareZoneId: string | undefined;
+    if (domains.cloudflareZone) {
+      const managedHostnames = managedCloudflareHostnames(domains);
+      if (options.dryRun) {
+        if (!isCloudflareZoneId(domains.cloudflareZone)) {
+          assertHostnamesInCloudflareZone(managedHostnames, domains.cloudflareZone);
+        }
+      } else {
+        cloudflareClient = new CloudflareDns(resolveCloudflareToken());
+        const zone = await cloudflareClient.resolveZone(domains.cloudflareZone);
+        assertHostnamesInCloudflareZone(managedHostnames, zone.name);
+        cloudflareZoneId = zone.id;
+        if (managedHostnames.length > 0) {
+          log(`using Cloudflare DNS zone ${zone.name}`);
+        }
+      }
+    }
 
     let accountId = "000000000000";
     if (!options.dryRun || options.preflight) {
@@ -127,6 +155,9 @@ export async function deploy(options: DeployOptions): Promise<DeployResult> {
       adminDomain: domains.adminDomain,
       apiDomain: domains.apiDomain,
       hostedZone: domains.hostedZone,
+      cloudflareZone: domains.cloudflareZone,
+      cloudflareZoneId,
+      cloudflare: cloudflareClient,
       logRetention,
       lambdaMemory,
       log,

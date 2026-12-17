@@ -1,4 +1,5 @@
 import type { AwsClients } from "../aws/clients.ts";
+import type { CloudflareDnsClient } from "../aws/cloudflare.ts";
 import type { ApiLogLevel } from "../config/config.ts";
 import type { Logger } from "../util/log.ts";
 
@@ -21,6 +22,12 @@ export interface DeployContext {
   adminDomain?: string;
   apiDomain?: string;
   hostedZone?: string;
+  /** Cloudflare zone name or id from configuration/prompts. */
+  cloudflareZone?: string;
+  /** Resolved Cloudflare zone id; unset during dry runs. */
+  cloudflareZoneId?: string;
+  /** Cloudflare DNS client, created only for non-dry-run deploys with a Cloudflare zone. */
+  cloudflare?: CloudflareDnsClient;
   adminCertificateArn?: string;
   adminCertificateIssued?: boolean;
   apiCertificateArn?: string;
@@ -45,6 +52,7 @@ export interface DeployOptions {
   adminDomain?: string;
   apiDomain?: string;
   hostedZone?: string;
+  cloudflareZone?: string;
   noDomains?: boolean;
   /** Deploy only the API, media bucket, and tables; skip the admin site. */
   noAdmin?: boolean;
