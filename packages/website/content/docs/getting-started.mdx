@@ -12,7 +12,8 @@ description: Deploy Provisionless to AWS and create your first content type.
 - Node.js 22 or newer.
 - AWS credentials for the account and region you want to deploy into.
 - Permission to manage IAM, Lambda, API Gateway, S3, DynamoDB, SQS, SNS, CloudWatch, and
-  CloudFront. For custom domains you also need ACM and Route 53 permissions.
+  CloudFront. For custom domains you also need ACM and Route 53 permissions; for SES reset emails,
+  SES permissions; for Cloudflare DNS, a `CLOUDFLARE_API_TOKEN` with `Zone:Read` and `DNS:Edit`.
 
 ## Deploy
 
@@ -60,4 +61,6 @@ remove them too.
 ## Next steps
 
 Create a content type in the admin site or through the API, then start managing content. See the
-[Content API](/docs/content-api) guide for the request shapes and authentication flow.
+[Content API](/docs/content-api) guide for the request shapes and authentication flow, or read the
+complete [CLI documentation](/docs/cli) for every command, option combination, DNS setup, saved
+configuration field, and limitation.

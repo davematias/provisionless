@@ -5,6 +5,8 @@ vi.mock("../lib/source.ts", () => ({
     getPages: () => [
       { url: "/docs" },
       { url: "/docs/getting-started" },
+      { url: "/docs/cli" },
+      { url: "/docs/cli/deploy" },
       { url: "/docs/content-api" },
     ],
   },
@@ -26,6 +28,8 @@ it("builds the sitemap from the landing page and docs source", () => {
   expect(sitemap().map((entry) => entry.url)).toEqual([
     "https://provisionless.dev/",
     "https://provisionless.dev/docs",
+    "https://provisionless.dev/docs/cli",
+    "https://provisionless.dev/docs/cli/deploy",
     "https://provisionless.dev/docs/content-api",
     "https://provisionless.dev/docs/getting-started",
   ]);

@@ -1,0 +1,191 @@
+---
+title: Custom domains and DNS
+description: Configure admin and API domains with Route 53, Cloudflare, or manual DNS, and understand certificates and limitations.
+---
+
+Set `--admin-domain <domain>` and/or `--api-domain <domain>` to serve the admin site and API on your
+own hostnames. The CLI can automate DNS records with **Route 53** (`--hosted-zone`) or
+**Cloudflare** (`--cloudflare-zone`), or it can print the records for you to add at any DNS provider
+when neither flag is given.
+
+## Option combinations
+
+| Combination                                                    | Result                                                                                                                                                                                                                 |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--admin-domain` and/or `--api-domain` without a provider flag | Manual DNS flow: the CLI prints ACM validation records, then later the alias targets to add.                                                                                                                           |
+| `--hosted-zone <id-or-name>`                                   | Automatic Route 53 validation and alias records for the configured admin/API domains.                                                                                                                                  |
+| `--cloudflare-zone <zone-name-or-id>`                          | Automatic Cloudflare DNS-only CNAME records. Requires `CLOUDFLARE_API_TOKEN` in the environment.                                                                                                                       |
+| `--hosted-zone` **and** `--cloudflare-zone`                    | Rejected before provisioning: choose one DNS provider.                                                                                                                                                                 |
+| `--no-domains` with any domain or provider flag                | Rejected. `--no-domains` deploys without custom domains and ignores saved domains for that run.                                                                                                                        |
+| Any domain or provider flag omitted when another is passed     | Saved values in `.provisionless` fill in the omitted fields. Passing `--cloudflare-zone` clears a previously saved `hostedZone`; passing `--hosted-zone` clears a previously saved `cloudflareZone`.                   |
+| No domain flags, no saved domains                              | The CLI prompts for admin domain, API domain, Route 53 zone, and Cloudflare zone; blank answers mean no domains. Entering both zones is rejected.                                                                      |
+| `--no-admin` with `--admin-domain`                             | Not rejected, but the admin site is not deployed; avoid combining them because an admin certificate/domain configuration may still be requested. Use `--no-domains` or omit `--admin-domain` for API-only deployments. |
+
+## Admin and API domain behavior
+
+### Admin domain
+
+The admin domain is attached to the CloudFront distribution with the admin ACM certificate. When the
+admin domain is an apex (`example.com`), its `www.example.com` sibling is attached too; when the
+configured domain is `www.example.com`, the apex is attached. Both names are distribution aliases,
+and a CloudFront viewer-request function returns a **301 redirect** from the non-canonical name to the
+configured admin domain, preserving the path and query string.
+
+Re-running deploy updates the distribution, redirect function, certificate, and DNS records
+idempotently. If the certificate is not issued yet and no DNS provider is configured, deploy
+continues with the default CloudFront domain, prints guidance, and attaches the domain on a later run
+once the certificate is issued.
+
+### API domain
+
+The API domain uses an API Gateway **regional custom domain** with the API certificate from the
+deployment region, mapped to the API's `$default` stage. The CLI then reports `https://<api-domain>`
+as the API URL. A matching custom domain and mapping are reused; a changed certificate is updated in
+place. Unlike the admin domain, the API domain is served alone with no apex/`www` pairing.
+
+## ACM certificates
+
+For each configured domain the CLI requests an ACM certificate or reuses an existing one covering the
+same names:
+
+- **Admin certificate** — requested in `us-east-1` (the region CloudFront requires), covering the
+  configured admin domain and its `www`/apex sibling.
+- **API certificate** — requested in the deployment region, covering the API domain.
+
+Certificate ARNs are saved in `.provisionless` (`adminCertificateArn`, `apiCertificateArn`) and
+reused by later runs. Domain validation uses DNS CNAME records:
+
+- With `--hosted-zone` or `--cloudflare-zone`, the CLI creates the validation records and waits for
+  the certificate to be issued during the same deploy run.
+- Without a DNS provider, the CLI prints the validation records and does not wait; see
+  [Manual DNS flow](#manual-dns-flow).
+
+Only the exact configured names (plus the admin `www`/apex sibling) are covered; wildcard
+certificates are not requested.
+
+## Route 53
+
+Pass a Route 53 hosted zone id (for example `Z0123456789`) or zone name (for example `example.com`):
+
+```bash
+provisionless deploy \
+  --admin-domain admin.example.com \
+  --api-domain api.example.com \
+  --hosted-zone example.com
+```
+
+With a hosted zone configured, deploy:
+
+1. Resolves the hosted zone (by id directly, or by name from Route 53).
+2. Upserts the ACM DNS validation CNAME records for the admin and API certificates, then waits for
+   both certificates to be issued.
+3. Upserts Route 53 alias `A` and `AAAA` records for the admin hostnames pointing at the CloudFront
+   distribution, and for the API domain pointing at the API Gateway regional custom-domain target.
+4. Saves the domains and hosted zone in `.provisionless` for reuse.
+
+All admin and API domains must belong to the configured hosted zone. Route 53 automation needs Route
+53 permissions (`route53:ListHostedZonesByName`, `route53:ChangeResourceRecordSets`). `undeploy`
+deletes the Route 53 alias and ACM-validation records for the managed domains (the CLI only deletes
+records it created for those names; unrelated records in the zone are left alone) as well as the
+CloudFront redirect function and the API Gateway custom domain/mappings.
+
+## Cloudflare DNS
+
+Cloudflare lets the CLI create validation and alias records in the same deploy run.
+
+### Setup
+
+1. In Cloudflare, create an API token at **My Profile → API Tokens → Create Custom Token** with:
+   - **Zone → Zone → Read**
+   - **Zone → DNS → Edit**
+   - Zone Resources: include the zone that contains your admin and API hostnames.
+2. Export the token in your shell. It is read only from `CLOUDFLARE_API_TOKEN`, is never accepted as a
+   command-line option, is never written to `.provisionless`, and is redacted from error messages:
+   ```bash
+   export CLOUDFLARE_API_TOKEN='<token>'
+   ```
+3. Run deploy with `--cloudflare-zone` set to the zone name (`example.com`) or its 32-character
+   Cloudflare zone id:
+   ```bash
+   provisionless deploy \
+     --admin-domain admin.example.com \
+     --api-domain api.example.com \
+     --cloudflare-zone example.com
+   ```
+
+### Behavior and record handling
+
+- The zone must be **active**. Every managed host — the admin canonical name, its `www`/apex sibling,
+  and the API domain — must be inside the configured zone. Deploy validates this before provisioning
+  and fails if a host is outside it.
+- Deploy creates or updates the ACM validation CNAMEs for the admin and API certificates in
+  Cloudflare and waits for both certificates to be issued.
+- It creates or updates **DNS-only (unproxied)** CNAME records for the admin canonical and its
+  `www`/apex hostnames pointing at the CloudFront distribution domain, and for the API domain
+  pointing at the API Gateway regional custom-domain target.
+- Existing CNAME records that point elsewhere or have Cloudflare proxying enabled are updated to
+  DNS-only records pointing at the required target.
+- On the managed admin/API hostnames, a conflicting `A`, `AAAA`, or `CNAME` record is replaced by the
+  required DNS-only CNAME. Other record types such as `TXT` and `MX` are left untouched.
+- On an ACM validation hostname, a conflicting non-CNAME record (for example an `A` record) causes a
+  clear error instead of being deleted.
+- Records are DNS-only because CloudFront and API Gateway terminate TLS with the ACM certificates and
+  the admin redirect is handled at the CloudFront edge. Cloudflare proxying, Workers, and other
+  Cloudflare traffic features are outside what the CLI configures.
+- `--dry-run` prints the planned validation and CNAME operations without requiring the token or
+  calling the Cloudflare API.
+- **Cloudflare DNS records are not deleted by `undeploy`.** Remove the validation CNAMEs and the
+  admin/API CNAMEs in Cloudflare manually if you tear down the deployment and want to clean up the
+  zone.
+
+### Errors and redaction
+
+If the token is missing, deploy exits before provisioning with guidance to set `CLOUDFLARE_API_TOKEN`
+with `Zone:Read` and `DNS:Edit`. Cloudflare API, permission, zone-status, and record-conflict errors
+include the method, path, and Cloudflare error details; the token is replaced with `[REDACTED]` if it
+ever appears in an error message.
+
+## Manual DNS flow
+
+When neither `--hosted-zone` nor `--cloudflare-zone` is given, the CLI acts as a two-pass helper for
+any DNS provider:
+
+1. Run deploy with the domain flags, for example:
+   ```bash
+   provisionless deploy --admin-domain admin.example.com --api-domain api.example.com
+   ```
+   The CLI creates or reuses the ACM certificates in `PENDING_VALIDATION` and prints:
+   `Add these CNAME records to your DNS provider:` followed by each record name and value.
+2. Add those validation CNAMEs at your DNS provider. Wait until the certificates show `ISSUED` in
+   the ACM console (DNS propagation can take a few minutes or longer).
+3. Re-run the same deploy command. The issued certificates are reused, the admin CloudFront
+   distribution and API Gateway custom domain attach, and the CLI prints the DNS records/targets to
+   add for the domains (Admin: CloudFront distribution domain; API: API Gateway regional custom-domain
+   target).
+4. Add A/AAAA alias or CNAME records pointing the admin/API domains at those targets, then verify
+   HTTPS at the custom domains.
+
+If the certificates are still pending when you re-run deploy, the admin site continues on the
+default CloudFront domain and the API continues on its `execute-api` URL, with guidance printed.
+
+## Domain limitations and caveats
+
+- Automatic DNS supports only **Route 53** and **Cloudflare**. Other DNS providers use the manual
+  flow.
+- A deployment has one Cloudflare zone configuration; all configured admin/API hostnames must belong
+  to that active zone. Route 53 likewise expects one hosted zone covering the domains.
+- Saved domains and provider settings live in `.provisionless`. Use `--no-domains` to ignore them for
+  one run without deleting them; passing a different provider flag switches providers and clears the
+  previously saved one.
+- `--no-domains` cannot be combined with domain or provider flags, and `--hosted-zone` cannot be
+  combined with `--cloudflare-zone`.
+- The admin domain always pairs with its `www`/apex sibling and redirects the non-canonical name to
+  the configured admin domain; the API domain never pairs with another host.
+- ACM certificates cover only the configured names (plus the admin sibling), not wildcards.
+- A pending certificate without a DNS provider stops domain attachment until you validate it and
+  re-run; with a provider, deploy waits for validation and may take several minutes.
+- `undeploy` deletes Route 53 alias/validation records and API Gateway/CloudFront domain resources
+  recorded in `.provisionless`, but leaves Cloudflare DNS records in place. Certificates still in use
+  during teardown are reported for a later undeploy.
+- DNS changes made outside the CLI are not tracked; re-running deploy converges the managed records
+  back to the desired targets.
