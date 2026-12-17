@@ -1,0 +1,5 @@
+{
+  "title": "CLI",
+  "description": "Install, configure, and run the Provisionless CLI to deploy and manage AWS infrastructure.",
+  "pages": ["index", "deploy", "domains", "inspect", "undeploy", "reference"]
+}

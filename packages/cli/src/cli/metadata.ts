@@ -31,7 +31,7 @@ export const COMMAND_HELP = {
     prerequisites: [
       "AWS credentials allowed to manage IAM, Lambda, API Gateway, S3, DynamoDB, SQS, SNS, CloudWatch, CloudFront, ACM, Route 53, and SES",
       "For --preflight, permission to call iam:SimulatePrincipalPolicy (and iam:GetRole for assumed-role sessions)",
-      "Run from inside the Provisionless repository",
+      "Run from your project directory (inside a Provisionless source checkout or an empty project folder)",
       "For custom domains, a Route 53 hosted zone (--hosted-zone), a Cloudflare zone (--cloudflare-zone with CLOUDFLARE_API_TOKEN having Zone:Read and DNS:Edit), or the ability to add DNS records yourself",
       "For password reset emails, a verified SES sending address (the deploy CLI creates the identity and prints verification guidance)",
     ],

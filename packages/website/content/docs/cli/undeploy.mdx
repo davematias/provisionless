@@ -1,0 +1,105 @@
+---
+title: provisionless undeploy
+description: Delete the AWS resources deploy created for an app prefix, with controls for keeping data and logs.
+---
+
+`provisionless undeploy` deletes the AWS resources that `deploy` created for an app prefix in a
+region. It resolves the region and prefix from flags or `.provisionless`, asks whether to keep data
+unless you answer up front, waits for CloudFront to disable before deleting its distribution, and
+leaves your local `.provisionless` file in place.
+
+## Options
+
+| Option                  | Default / persistence                                               | Behavior                                                                                                                                                                                               |
+| ----------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `-r, --region <region>` | Saved in `.provisionless`; falls back to `AWS_REGION`, then prompts | AWS region containing the deployment to delete.                                                                                                                                                        |
+| `-p, --prefix <prefix>` | Read from `.provisionless`; prompted or saved when omitted          | App prefix of the deployment to delete.                                                                                                                                                                |
+| `--keep-data`           | Prompted (default yes) unless `--yes`                               | Keeps S3 objects/buckets and DynamoDB tables: the media bucket, admin assets bucket, users, reset tokens, content types, content entries, and admin tag cache.                                         |
+| `--no-keep-data`        | Prompted (default yes) unless `--yes`                               | Empties and deletes the media and admin assets buckets and deletes the DynamoDB tables too. This is irreversible; export anything you need first.                                                      |
+| `--delete-logs`         | Prompted (default no); kept by default                              | Deletes the four Lambda CloudWatch log groups for the deployment. The API Gateway access log group is always deleted with the rest of the deployment.                                                  |
+| `-y, --yes`             | Off                                                                 | Skips confirmation prompts. With `--yes` and no explicit data/log flags, data is kept and Lambda logs are kept. Pair with `--no-keep-data` and/or `--delete-logs` for a full non-interactive teardown. |
+| `--dry-run`             | Off                                                                 | Reports what would be deleted without changing AWS. A dry run defaults to keeping data and logs unless explicit flags are passed.                                                                      |
+
+## Interactive prompts
+
+Without `--yes`, undeploy asks up to three questions:
+
+1. **Keep data (S3 objects and DynamoDB tables)?** Default **yes**. Answer no to delete the buckets
+   and tables as well.
+2. **Delete CloudWatch logs for this deployment?** Default **no**. Logs are kept by default because
+   they help with troubleshooting.
+3. **Delete resources for app `<prefix>` in `<region>`?** Default **no**. Answering no aborts without
+   deleting anything.
+
+Use `--keep-data` / `--no-keep-data` and `--delete-logs` to answer the first two up front, and
+`--yes` to skip the final confirmation. For example:
+
+```bash
+# Full non-interactive teardown, including data and logs
+provisionless undeploy --prefix acme --no-keep-data --delete-logs --yes
+```
+
+## What is deleted versus kept
+
+**Always deleted** (when present):
+
+- API stack: Lambda function, API Gateway HTTP API, API IAM role, API Gateway access log group.
+- Admin stack: CloudFront distribution (disabled first, which can take several minutes), CloudFront
+  redirect function, admin Lambdas, Function URLs, revalidation and dead-letter FIFO queues, OACs,
+  admin IAM role.
+- Alarms and monitoring: deployment CloudWatch alarms, SNS alarm topic including any email
+  subscription, and the CloudWatch dashboard.
+- Domain resources recorded in `.provisionless`: the API Gateway custom domain and mappings, Route 53
+  alias and ACM-validation records for the managed admin/API domains (the CLI only deletes records it
+  created for those names), the CloudFront redirect function as noted above, and the recorded ACM
+  certificates. ACM keeps deleted certificates recoverable for 7 days; certificates still in use
+  during a teardown are reported so a later undeploy can remove them.
+
+**Kept by default, deleted only with the matching flag:**
+
+- Media and admin assets S3 buckets, and the DynamoDB users, reset-tokens, content-types,
+  content-entries, and admin-tag-cache tables: kept with `--keep-data` (or by default under `--yes`),
+  emptied and deleted with `--no-keep-data`.
+- Lambda CloudWatch log groups: kept unless `--delete-logs` is passed. The API Gateway access log
+  group is always deleted.
+
+**Never deleted by undeploy:**
+
+- **Cloudflare DNS records** created with `--cloudflare-zone` remain in Cloudflare; remove the
+  validation and admin/API CNAMEs manually if you want to clean up the zone.
+- **SES identities** created for `--email-from` remain because they can be shared with other
+  applications.
+- **Your local `.provisionless` file**, which still contains the prefix, settings, certificate ARNs,
+  and generated JWT secret. Remove it yourself if the deployment no longer exists.
+- **Unrelated resources** in the account or zone that do not belong to this prefix/deployment.
+
+## Examples
+
+```bash
+# Interactive teardown using saved prefix and region
+provisionless undeploy
+
+# Keep data, remove everything else
+provisionless undeploy --prefix acme --keep-data --yes
+
+# Full non-interactive teardown including data and logs
+provisionless undeploy --prefix acme --no-keep-data --delete-logs --yes
+
+# Preview what would be deleted
+provisionless undeploy --prefix acme --dry-run
+```
+
+## Retrying and limitations
+
+- Undeploy tolerates missing resources: if a previous attempt deleted some resources, re-running
+  reports the missing ones and deletes what remains.
+- Deleting a CloudFront distribution requires disabling it first; undeploy waits for the disable to
+  deploy, so a teardown can take several minutes.
+- Certificates still associated with a distribution or custom domain cannot be deleted; undeploy
+  reports them and you can re-run after the domain resources are gone.
+- `--no-keep-data` permanently removes S3 objects and DynamoDB tables. There is no backup step; use
+  `--keep-data` or export your content and media before a full teardown.
+- Undeploy affects only one account, region, and prefix per invocation. If you deployed the same
+  prefix in multiple regions, run undeploy for each region.
+- Cloudflare DNS records and SES identities are not removed; Route 53 records and ACM certificates
+  recorded for managed domains are removed as described above.

@@ -1,0 +1,84 @@
+---
+title: Inspect deployments and help
+description: Discover deployments with list, inspect one with status, and use help including machine-readable JSON output.
+---
+
+`provisionless list` and `provisionless status` discover deployments from resource tags instead of
+requiring a local `.provisionless` file. Both commands are read-only: they never create, update, or
+delete AWS resources.
+
+## list deployments
+
+```bash
+provisionless list
+provisionless list --region eu-west-1
+provisionless list --region us-east-1,eu-west-1 --json
+```
+
+| Option                   | Default                        | Behavior                                                                                                                                               |
+| ------------------------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `-r, --region <regions>` | Search all enabled AWS regions | Comma-separated list of regions to search instead of every enabled region. Pass one or more region names such as `us-east-1` or `us-east-1,eu-west-1`. |
+| `--json`                 | Off                            | Print a machine-readable JSON array instead of human-readable text.                                                                                    |
+
+`list` searches every enabled region by default (or the comma-separated `--region` list) for resources
+tagged by Provisionless (`provisionless:managed=true`, `provisionless:app=<prefix>`), groups them by
+prefix and region, and reports the prefix, region, admin URL, API URL, and health.
+
+Health comes from AWS state:
+
+- **healthy** — the CloudFront distribution is deployed and the API default stage exists.
+- **deploying** — CloudFront is still updating.
+- **degraded** — another combination, for example missing state or a non-deployed distribution.
+
+Permissions: reading resource tags (`tag:GetResources`), CloudFront distribution state
+(`cloudfront:GetDistribution` / list), and API Gateway APIs/stages/domain names/mappings
+(`apigateway:GetApi`, `GetStages`, `GetDomainNames`, `GetApiMappings`). Searching all enabled regions
+also needs permission to list regions (`account:ListRegions`); passing `--region` avoids that call.
+
+## inspect a deployment
+
+```bash
+provisionless status --prefix acme
+provisionless status --prefix acme --region eu-west-1
+provisionless status --prefix acme --json
+provisionless status --prefix acme --no-check
+```
+
+| Option                  | Required | Behavior                                                                                                                                                         |
+| ----------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-p, --prefix <prefix>` | Yes      | App prefix of the deployment to inspect.                                                                                                                         |
+| `-r, --region <region>` | No       | Region of the deployment. When omitted, the CLI searches enabled regions; if the prefix exists in multiple regions it exits with an error asking for `--region`. |
+| `--json`                | Off      | Print the deployment as JSON instead of formatted text.                                                                                                          |
+| `--no-check`            | Off      | Skip live HTTP checks of the admin and API URLs.                                                                                                                 |
+
+`status` lists the tagged resources, URLs, and health for one deployment. By default it also probes
+the admin URL and the API `/openapi.json` endpoint with a short timeout and reports whether they
+respond; `--no-check` skips the probes for offline or restricted-network inspection. `--json` prints
+the same deployment data in a machine-readable shape, including the URLs and check results.
+
+Permissions are the same read-only discovery permissions as `list`. To find an existing prefix, run
+`provisionless list` first.
+
+## help and version
+
+```bash
+provisionless --version
+provisionless help
+provisionless help deploy
+provisionless help --json
+provisionless deploy --help
+```
+
+- `--version` prints the installed CLI version.
+- `provisionless help` prints program help, and `provisionless help <command>` prints that command's
+  help; `provisionless <command> --help` works too.
+- Every command's help shows its purpose, options, examples, prerequisites, and the AWS resources it
+  manages.
+- `provisionless help --json` prints the same metadata machine-readably for agents and tooling. The
+  JSON includes the program `name`, `description`, `version`, `usesCloudFormation: false`, `note`, and
+  a `commands` array. Each command entry has `name`, `description`, `options` (`flags` and
+  `description`), `examples`, `prerequisites`, and `resources`.
+
+The CLI does not use CloudFormation or another IaC framework; `usesCloudFormation` is always `false`
+in the JSON help output. See the [CLI reference](/docs/cli/reference) for examples and the full
+option/combination matrix.

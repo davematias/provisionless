@@ -1,0 +1,130 @@
+---
+title: CLI overview
+description: Install the Provisionless CLI, learn its commands, and understand how it provisions AWS resources.
+---
+
+The `provisionless` CLI deploys and manages Provisionless in your own AWS account. It provisions
+AWS resources directly with the AWS SDK for JavaScript v3 — it does not use CloudFormation,
+Terraform, or any other infrastructure-as-code framework. Re-running commands updates existing
+resources in place.
+
+## Requirements
+
+- **Node.js 22 or newer**.
+- **AWS credentials** from the standard AWS credential chain (environment variables, shared
+  profile, SSO, or an assumed role). Deploy, undeploy, list, and status all call AWS; `help` and
+  `--version` do not.
+- **AWS permissions** for the services a command manages. A least-privilege deploy needs IAM,
+  Lambda, API Gateway, S3, DynamoDB, SQS, SNS, CloudWatch, CloudFront, and — when used — ACM,
+  Route 53, and SES permissions. See the [CLI reference](/docs/cli/reference#iam-permissions) for the
+  service-level breakdown.
+- **Cloudflare API token** (optional) in `CLOUDFLARE_API_TOKEN` with `Zone:Read` and `DNS:Edit` when
+  you use `--cloudflare-zone` for automatic DNS.
+
+## Install and upgrade
+
+Install globally:
+
+```bash
+npm install -g @provisionless/cli
+provisionless --version
+```
+
+Or run any command without installing:
+
+```bash
+npx @provisionless/cli@latest deploy
+```
+
+The npm package is named **`@provisionless/cli`**, while the installed command remains
+**`provisionless`**. Use the same package name in global installs and `npx`.
+
+### Migrating from the old `provisionless` npm package
+
+The package was renamed from `provisionless` to `@provisionless/cli`. The `provisionless` command,
+`provisionless-vX.Y.Z` GitHub release tags, and deploy artifact names are unchanged. If the old
+package is installed globally, uninstall it first so the binary does not keep pointing at the old
+package:
+
+```bash
+npm uninstall -g provisionless
+npm install -g @provisionless/cli
+provisionless --version
+```
+
+The old `provisionless` package is deprecated and receives no further versions, but its last
+published version remains installable.
+
+### Versions and deploy artifacts
+
+The CLI version printed by `provisionless --version` is tied to its deploy artifacts. In a
+Provisionless source checkout the CLI builds the API bundle and admin OpenNext site locally; outside
+a checkout it downloads the API and admin artifacts for its own version from the matching GitHub
+release, verifies SHA-256 checksums, and caches them. See
+[Deploy artifacts and caching](/docs/cli/reference#deploy-artifacts-and-caching).
+
+## Commands at a glance
+
+| Command                                            | Purpose                                                                                                                    |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| [`deploy`](/docs/cli/deploy)                       | Provision or update the API, optional admin site, media bucket, observability, and custom domains; seed a test admin user. |
+| [`undeploy`](/docs/cli/undeploy)                   | Delete the AWS resources created for an app prefix, optionally keeping data and logs.                                      |
+| [`list`](/docs/cli/inspect#list-deployments)       | Discover Provisionless deployments across the account's enabled regions using resource tags.                               |
+| [`status`](/docs/cli/inspect#inspect-a-deployment) | Show the resources, URLs, and health of one deployment by prefix.                                                          |
+| [`help`](/docs/cli/inspect#help-and-version)       | Show help and machine-readable command metadata for people and agents.                                                     |
+
+Global flags: `--version` prints the CLI version, and `-h, --help` on the program or any command
+prints its help. `deploy --help` includes examples, prerequisites, and the resources it manages.
+
+## Quick start
+
+Interactive deploy from an empty project directory (the CLI prompts for the prefix, media bucket,
+optional domains, and test user credentials):
+
+```bash
+npx @provisionless/cli@latest deploy
+```
+
+A non-interactive API-only deploy with no custom domains, suitable for a staging environment:
+
+```bash
+npx @provisionless/cli@latest deploy \
+  --region us-east-1 \
+  --prefix staging-provisionless \
+  --media-bucket staging-provisionless-media \
+  --no-domains \
+  --no-admin \
+  --test-user-username staging-admin \
+  --test-user-password '<password>' \
+  --test-user-email staging-admin@example.com
+```
+
+A full deploy with admin and API custom domains managed through Cloudflare:
+
+```bash
+export CLOUDFLARE_API_TOKEN='<token with Zone:Read and DNS:Edit>'
+npx @provisionless/cli@latest deploy \
+  --region us-east-1 \
+  --prefix provisionless \
+  --media-bucket provisionless-media \
+  --admin-domain admin.example.com \
+  --api-domain api.example.com \
+  --cloudflare-zone example.com
+```
+
+After a deploy, the CLI prints the **API URL** (Swagger UI at `/docs`, OpenAPI document at
+`/openapi.json`) and, unless `--no-admin` was passed, the **Admin URL**, along with the seeded test
+user credentials and the CloudWatch dashboard link. Re-running the same command updates the
+deployment in place.
+
+## Documentation map
+
+- [deploy](/docs/cli/deploy) — every deploy option, prompts, non-interactive runs, what gets
+  provisioned, and examples.
+- [Custom domains and DNS](/docs/cli/domains) — Route 53, Cloudflare, and manual DNS flows,
+  certificates, admin/API domain behavior, and limitations.
+- [Inspect and help](/docs/cli/inspect) — `list`, `status`, `help --json`, health states, and
+  read-only permissions.
+- [undeploy](/docs/cli/undeploy) — every option and exactly what is deleted versus kept.
+- [CLI reference](/docs/cli/reference) — option-combination matrix, environment variables,
+  `.provisionless` fields, artifact caching, IAM permissions, and limitations.

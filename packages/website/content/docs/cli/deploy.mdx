@@ -1,0 +1,161 @@
+---
+title: provisionless deploy
+description: Provision or update the Provisionless API, admin site, media bucket, observability, and custom domains on AWS.
+---
+
+`provisionless deploy` creates or updates a Provisionless deployment in one AWS account and region.
+It provisions the API stack and media bucket, then unless `--no-admin` is set the admin website and
+its CloudFront distribution, configures observability, attaches configured custom domains, and seeds
+one admin test user. Running it again updates the existing deployment in place.
+
+## Options
+
+| Option                                | Default / persistence                                                                | Behavior                                                                                                                                                                                                                                                                                           |
+| ------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-r, --region <region>`               | Saved in `.provisionless`; falls back to `AWS_REGION`, then prompts with `us-east-1` | AWS region for regional resources. The admin ACM certificate is always created in `us-east-1`; the API certificate is created in this deployment region.                                                                                                                                           |
+| `-p, --prefix <prefix>`               | Saved in `.provisionless`; prompted when omitted                                     | Namespace for resource names and tags. Must match `^[a-z][a-z0-9-]{1,28}$`: 2–29 characters, starting with a lowercase letter, then lowercase letters, numbers, or hyphens.                                                                                                                        |
+| `--media-bucket <name>`               | Saved in `.provisionless`; prompted when omitted                                     | Media S3 bucket name. The app prefix is prepended unless the name already starts with `<prefix>-` (so `media` with prefix `demo` becomes `demo-media`). Must be a valid S3 bucket name.                                                                                                            |
+| `--email-from <address>`              | Optional; saved in `.provisionless` when provided                                    | Verified SES sender address for password reset emails. When omitted, reset links are logged by the API instead of emailed. SES starts in the sandbox; sender and recipients must be verified until production access is granted.                                                                   |
+| `--alarm-email <address>`             | Optional; saved in `.provisionless` when provided                                    | Subscribes an email address to the deployment's SNS alarm topic. AWS sends a confirmation email that must be accepted before notifications are delivered. Without it, alarms still publish to the topic with no subscriber.                                                                        |
+| `--admin-domain <domain>`             | Prompted when no domain flags are given; saved in `.provisionless`                   | Custom domain for the admin site. Admin apex domains also attach the `www` sibling (and vice versa), with a 301 redirect to the configured admin domain. Must be a valid DNS name.                                                                                                                 |
+| `--api-domain <domain>`               | Prompted when no domain flags are given; saved in `.provisionless`                   | Custom domain for the API. Served alone (no apex/www pairing) by an API Gateway regional custom domain. Must be a valid DNS name.                                                                                                                                                                  |
+| `--hosted-zone <id-or-name>`          | Prompted when no domain flags are given; saved in `.provisionless`                   | Route 53 hosted zone id or name. Enables automatic Route 53 validation and alias records. Cannot be combined with `--cloudflare-zone`; passing either provider flag switches providers and clears the other saved value.                                                                           |
+| `--cloudflare-zone <zone-name-or-id>` | Prompted when no domain flags are given; saved in `.provisionless`                   | Active Cloudflare zone name or 32-character zone id covering all admin/API hosts. Enables automatic Cloudflare DNS records. Requires `CLOUDFLARE_API_TOKEN` with `Zone:Read` and `DNS:Edit`; cannot be combined with `--hosted-zone`.                                                              |
+| `--no-domains`                        | Off                                                                                  | Skips all custom-domain configuration and deploys without domains. Cannot be combined with `--admin-domain`, `--api-domain`, `--hosted-zone`, or `--cloudflare-zone`. Saved domain settings are ignored for this run and left in `.provisionless`.                                                 |
+| `--no-admin`                          | Off                                                                                  | Deploys only the API stack, media bucket, API tables, and API-only alarms/dashboard; skips the admin site, CloudFront distribution, admin Lambdas, queues, tag cache, and admin assets bucket. Useful for API-only installs and accounts where CloudFront is not yet available.                    |
+| `--log-retention <days>`              | Default `30`; saved in `.provisionless` when provided                                | Retention for Lambda CloudWatch log groups. CloudWatch Logs accepts only `1`, `3`, `5`, `7`, `14`, `30`, `60`, `90`, `120`, `150`, `180`, `365`, `400`, `545`, `731`, `1096`, `1827`, `2192`, `2557`, `2922`, `3288`, `3653` days. API Gateway access logs keep a fixed 14-day retention.          |
+| `--lambda-memory <mb>`                | Per-function defaults; saved in `.provisionless` when provided                       | Whole number from `128` to `10240` MB applied to every deployed Lambda function. Defaults: 1024 MB for API, admin server, and revalidation; 1536 MB for image optimization. New AWS accounts with reduced Lambda memory quotas need a lower value to deploy.                                       |
+| `--api-log-level <level>`             | Default `info`; saved in `.provisionless` when provided                              | API request log level: `debug`, `info`, `warn`, `error`, or `silent`. `warn` logs 4xx and 5xx responses; `error` logs only 5xx responses. API logs are JSON lines with request id, method, matched route, status, and duration — never bodies, cookies, tokens, or reset links.                    |
+| `--test-user-username <username>`     | Prompted after a successful deploy when omitted                                      | Username for the single seeded admin test user.                                                                                                                                                                                                                                                    |
+| `--test-user-password <password>`     | Prompted after a successful deploy when omitted                                      | Password for the test user. Printed by the CLI after seeding and stored in the users table; choose a strong password and do not reuse production credentials.                                                                                                                                      |
+| `--test-user-email <email>`           | Prompted after a successful deploy when omitted                                      | Email address for the test user; must be a valid email address. Used by password-reset emails.                                                                                                                                                                                                     |
+| `--preflight`                         | Off                                                                                  | Runs IAM policy simulation for the deploy action inventory before provisioning. Requires `iam:SimulatePrincipalPolicy` (and `iam:GetRole` for assumed-role sessions). Exits non-zero before changing anything if a required action is denied.                                                      |
+| `--dry-run`                           | Off                                                                                  | Reports what would be created or updated without modifying AWS or Cloudflare. Still performs read-only AWS calls (for example bucket/table checks) and therefore needs AWS credentials; Cloudflare operations are printed without requiring `CLOUDFLARE_API_TOKEN` or making Cloudflare API calls. |
+
+## Prompting and non-interactive runs
+
+`deploy` is interactive when values are omitted:
+
+1. It prompts for the region, app prefix, and media bucket if they are not passed or saved, offering
+   to reuse saved values with a default of yes.
+2. If no domain or DNS provider flag is passed, it prompts for the admin domain, API domain, Route 53
+   hosted zone (optional), and Cloudflare zone (optional). Blank answers mean no custom domains.
+   Entering both a Route 53 zone and a Cloudflare zone is rejected.
+3. After provisioning, it prompts for the test user username, password, and email unless all three
+   `--test-user-*` flags were provided.
+
+To run unattended (for example in CI), pass `--region`, `--prefix`, `--media-bucket`, either
+`--no-domains` or the domain/provider flags, and all three `--test-user-*` values. `deploy` has no
+confirmation prompt of its own.
+
+If any domain flag (`--admin-domain`, `--api-domain`, `--hosted-zone`, or `--cloudflare-zone`) is
+passed, saved values fill in whichever domain fields you omit. Passing `--cloudflare-zone` clears a
+previously saved Route 53 zone, and passing `--hosted-zone` clears a previously saved Cloudflare zone.
+
+## What deploy provisions
+
+| Area                        | Resources                                                                                                                                                                                                                                                                          |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API                         | IAM execution role, Lambda function, API Gateway HTTP API with JSON access logs, and DynamoDB tables for users, reset tokens, content types, and content entries.                                                                                                                  |
+| Admin (unless `--no-admin`) | S3 assets bucket, DynamoDB tag cache, FIFO revalidation queue and FIFO dead-letter queue, three Lambda functions (SSR, image optimization, revalidation), Lambda Function URLs, CloudFront distribution and OACs, and an admin IAM role.                                           |
+| Media                       | An S3 media bucket in the deployment region.                                                                                                                                                                                                                                       |
+| Logs                        | A CloudWatch log group per Lambda function with the configured retention period; a 14-day API Gateway access log group.                                                                                                                                                            |
+| Alarms and monitoring       | SNS topic `<prefix>-alarms`, CloudWatch alarms for API 5xx, Lambda errors and throttles, revalidation queue age and dead-letter depth, and daily log ingestion, plus a `<prefix>-dashboard` CloudWatch dashboard. Alarms cause a small monthly charge.                             |
+| Email (optional)            | An SES sending identity for `--email-from`, with send permission on the API role.                                                                                                                                                                                                  |
+| Domains (optional)          | ACM certificate per configured domain, DNS validation and alias records in Route 53 or Cloudflare when a provider is configured, the admin CloudFront alias and redirect function, and the API Gateway custom domain and mapping. See [Custom domains and DNS](/docs/cli/domains). |
+
+Resources `deploy` creates or adopts are tagged `provisionless:managed=true` and
+`provisionless:app=<prefix>`, which lets `list`, `status`, and cleanup tooling find them.
+
+## Test user and password reset
+
+`deploy` always seeds exactly one admin test user into the deployed users table. If the user already
+exists, deploy updates its password, email, enabled flag, and admin flag. The CLI prints the
+credentials after seeding. The test user is intended for initial access and testing; rotate its
+password or disable it when it is no longer needed.
+
+With `--email-from`, the API sends password-reset links through SES. The identity is created or
+reused, and the API receives the sender address plus the deployed admin URL so links point at the
+right site. Without `--email-from`, the API uses a logging provider and writes reset links to the API
+logs instead of sending mail. `undeploy` leaves SES identities in place because they can be shared.
+
+## Examples
+
+Interactive deploy:
+
+```bash
+provisionless deploy
+```
+
+Choose region and prefix:
+
+```bash
+provisionless deploy --region eu-west-1 --prefix acme --media-bucket uploads
+```
+
+Complete non-interactive API-only deployment without custom domains:
+
+```bash
+provisionless deploy \
+  --region us-east-1 \
+  --prefix staging-provisionless \
+  --media-bucket staging-provisionless-media \
+  --no-domains \
+  --no-admin \
+  --test-user-username staging-admin \
+  --test-user-password '<password>' \
+  --test-user-email staging-admin@example.com
+```
+
+Full deployment with Route 53 managed domains, reset email, and alarm notifications:
+
+```bash
+provisionless deploy \
+  --region us-east-1 \
+  --prefix provisionless \
+  --media-bucket provisionless-media \
+  --admin-domain admin.example.com \
+  --api-domain api.example.com \
+  --hosted-zone example.com \
+  --email-from no-reply@example.com \
+  --alarm-email ops@example.com \
+  --lambda-memory 512 \
+  --log-retention 14 \
+  --api-log-level warn
+```
+
+Full deployment with Cloudflare managed domains:
+
+```bash
+export CLOUDFLARE_API_TOKEN='<token with Zone:Read and DNS:Edit>'
+provisionless deploy \
+  --region us-east-1 \
+  --prefix provisionless \
+  --media-bucket provisionless-media \
+  --admin-domain admin.example.com \
+  --api-domain api.example.com \
+  --cloudflare-zone example.com
+```
+
+Check permissions before provisioning, or preview without changing AWS:
+
+```bash
+provisionless deploy --preflight
+provisionless deploy --preflight --dry-run
+provisionless deploy --dry-run
+```
+
+## Redeploying and failures
+
+`deploy` is idempotent: existing buckets, roles, tables, queues, certificates, Lambdas, distributions,
+alarms, and domains are reused and updated in place. Data in DynamoDB and S3 is preserved. If a
+run fails partway through, fix the reported issue and run the same command again; it continues from
+the existing resources. A pending ACM certificate without a DNS provider is handled as described in
+[Custom domains and DNS](/docs/cli/domains#manual-dns-flow).
+
+## After deploy
+
+The CLI prints the API URL (Swagger UI at `/docs`, OpenAPI JSON at `/openapi.json`), the admin URL
+when the admin site is deployed, the seeded test user credentials, and the CloudWatch dashboard URL.
+Open the admin URL and sign in with the test user, or call the API using the session cookie flow in
+the [Content API](/docs/content-api) guide.
