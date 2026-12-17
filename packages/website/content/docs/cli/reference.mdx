@@ -1,0 +1,183 @@
+---
+title: CLI reference
+description: Option combinations, environment variables, .provisionless state, artifact caching, IAM permissions, and limitations.
+---
+
+This reference collects cross-command behavior, every environment variable and saved configuration
+field, deploy artifact handling, permissions, and known limitations. For per-command option tables see
+[deploy](/docs/cli/deploy), [Custom domains and DNS](/docs/cli/domains),
+[inspect](/docs/cli/inspect), and [undeploy](/docs/cli/undeploy).
+
+## Command and option matrix
+
+### Global and help
+
+| Flag         | Applies to                     | Notes                                                                                                                                                                  |
+| ------------ | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--version`  | `provisionless`                | Prints the CLI version.                                                                                                                                                |
+| `-h, --help` | Program and every command      | Prints usage plus examples, prerequisites, and managed resources.                                                                                                      |
+| `--json`     | `provisionless help [command]` | Prints machine-readable help metadata (program name, description, version, `usesCloudFormation: false`, note, commands with options/examples/prerequisites/resources). |
+
+### deploy combinations and conflicts
+
+| Combination                                                                                | Behavior                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--no-domains` + `--admin-domain`, `--api-domain`, `--hosted-zone`, or `--cloudflare-zone` | Error: `--no-domains` cannot be combined with domains or a DNS provider flag.                                                                                                                                    |
+| `--no-domains` alone                                                                       | Skips domain prompts and provisioning; saved domain settings remain in `.provisionless` for future runs.                                                                                                         |
+| `--admin-domain` only, `--api-domain` only, or both                                        | Allowed; domains may be the same or different. With any domain/provider flag, omitted domain fields reuse saved values.                                                                                          |
+| `--hosted-zone` + `--cloudflare-zone`                                                      | Error before provisioning: choose one DNS provider.                                                                                                                                                              |
+| `--hosted-zone` (without `--cloudflare-zone`)                                              | Automatic Route 53 records; clears any previously saved `cloudflareZone`.                                                                                                                                        |
+| `--cloudflare-zone` (without `--hosted-zone`)                                              | Automatic Cloudflare records; clears any previously saved `hostedZone`. Requires `CLOUDFLARE_API_TOKEN` for real deploys, not for `--dry-run`.                                                                   |
+| Domain flags without a provider                                                            | Manual DNS flow: prints validation records and later alias targets; domain attachment waits for certificate validation on a later deploy run.                                                                    |
+| `--no-admin`                                                                               | API-only deployment: skips admin site, CloudFront, admin Lambdas, queues, tag cache, and admin assets bucket. Media bucket and API tables still deploy.                                                          |
+| `--no-admin` + `--admin-domain`                                                            | Not rejected; avoid combining because admin certificate/domain configuration can still be requested even though the admin site is skipped.                                                                       |
+| `--preflight` + `--dry-run`                                                                | Runs the IAM simulation check and stops without provisioning.                                                                                                                                                    |
+| `--preflight` without `--dry-run`                                                          | Runs the IAM simulation; if no actions are denied, continues with the deploy. Cloudflare token/zone checks still apply when configured.                                                                          |
+| `--dry-run`                                                                                | Prints planned AWS and Cloudflare actions without modifying AWS; still makes read-only AWS calls and needs AWS credentials. Cloudflare operations are printed without calling Cloudflare or requiring its token. |
+| `--lambda-memory <mb>`                                                                     | Applies one memory size (128–10240 whole MB) to all Lambdas deployed in this run; overrides per-function defaults. Saved in `.provisionless`.                                                                    |
+| `--log-retention <days>`                                                                   | Applies to Lambda CloudWatch log groups deployed in this run; validated against CloudWatch's allowed values; saved in `.provisionless`.                                                                          |
+| `--api-log-level <level>`                                                                  | Applies to the API Lambda (`debug`, `info`, `warn`, `error`, `silent`; default `info`); saved in `.provisionless`.                                                                                               |
+| `--test-user-username` / `--test-user-password` / `--test-user-email`                      | Supply credentials for unattended seeding. Deploy always seeds one admin test user; if any are omitted the CLI prompts after provisioning. Existing user records are updated in place.                           |
+| `--email-from <address>`                                                                   | Optional; enables SES reset emails and saves the address. Omitted means reset links are logged by the API. Existing SES identities are left on undeploy.                                                         |
+| `--alarm-email <address>`                                                                  | Optional; subscribes the address to the SNS alarm topic and saves it. Omitted means alarms publish with no email subscriber. SNS confirmation is required.                                                       |
+| `-p, --prefix` + `--media-bucket`                                                          | Prefix is required/validated and prepended to the media bucket name unless the name already starts with `<prefix>-`. Both are saved.                                                                             |
+| `--test-user-password` on the command line                                                 | Visible in shell history/process lists; use a dedicated test password or pass interactively when possible.                                                                                                       |
+
+### undeploy combinations
+
+| Combination                          | Behavior                                                                                                          |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `--keep-data` + `--no-keep-data`     | Commander keeps the last `--keep-data`/`--no-keep-data` value in the parsed options; pass only one.               |
+| `--yes` without data/log flags       | Keeps data and keeps Lambda logs (the safe non-interactive default).                                              |
+| `--yes --no-keep-data --delete-logs` | Full non-interactive teardown including S3/DynamoDB data and Lambda log groups. Irreversible.                     |
+| `--dry-run`                          | Prints planned deletions; defaults to keeping data and logs unless flags are explicit.                            |
+| `-p, --prefix` omitted               | Reads the saved prefix from `.provisionless` or prompts; region uses flag, saved config, `AWS_REGION`, or prompt. |
+
+## Environment variables
+
+The CLI reads configuration from the environment only at runtime; it does not load `.env` files.
+
+| Variable                                                                                                                                                                                                  | Used by                                  | Purpose                                                                                                                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AWS_REGION`                                                                                                                                                                                              | `deploy`, `undeploy`, discovery fallback | Default AWS region when no `--region` or saved region is present. `AWS_DEFAULT_REGION` is also used as a fallback by discovery commands.                          |
+| Standard AWS SDK credential variables (`AWS_PROFILE`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_WEB_IDENTITY_TOKEN_FILE`, `AWS_CONFIG_FILE`, `AWS_SHARED_CREDENTIALS_FILE`) | Commands that call AWS                   | The CLI uses the standard AWS SDK for JavaScript v3 credential chain.                                                                                             |
+| `CLOUDFLARE_API_TOKEN`                                                                                                                                                                                    | `deploy` with `--cloudflare-zone`        | Cloudflare API token with `Zone:Read` and `DNS:Edit` for the zone. Never accepted as a CLI argument, never written to `.provisionless`, and redacted from errors. |
+| `PROVISIONLESS_CACHE_DIR`                                                                                                                                                                                 | `deploy` outside a source checkout       | Overrides the deploy artifact cache location (for example `/tmp/provisionless-cache`).                                                                            |
+| `PROVISIONLESS_RELEASE_BASE_URL`                                                                                                                                                                          | `deploy` outside a source checkout       | Base URL for release asset downloads, useful for mirrors of `https://github.com/davematias/provisionless/releases/download`.                                      |
+
+Other environment variables visible to the deployed API Lambda (such as `EMAIL_FROM_ADDRESS`) are
+set by the deploy CLI on the Lambda configuration; they are not CLI inputs.
+
+## Saved state: `.provisionless`
+
+The CLI reads and writes a local `.provisionless` JSON file in the project directory. Inside a
+Provisionless source checkout that is the repository root; outside a checkout it is the current
+working directory. The file is created/updated by deploy and undeploy (except dry runs) and is
+gitignored; never commit it.
+
+| Field                                      | Written by                   | Meaning                                                                                                                         |
+| ------------------------------------------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `appPrefix`                                | `--prefix` / prompt          | Resource name prefix and `provisionless:app` tag value.                                                                         |
+| `region`                                   | `--region` / prompt          | Deployment region used by later commands.                                                                                       |
+| `mediaBucket`                              | `--media-bucket` / prompt    | Resolved media S3 bucket name.                                                                                                  |
+| `adminDomain`, `apiDomain`                 | Domain flags / prompts       | Custom admin and API domains.                                                                                                   |
+| `hostedZone`                               | `--hosted-zone` / prompt     | Route 53 hosted zone id or name.                                                                                                |
+| `cloudflareZone`                           | `--cloudflare-zone` / prompt | Cloudflare zone name or id; the API token is never stored.                                                                      |
+| `adminCertificateArn`, `apiCertificateArn` | `deploy`                     | Saved ACM certificate ARNs reused by later deploys and removed by undeploy.                                                     |
+| `jwtSecret`                                | First non-dry-run `deploy`   | Generated session-signing secret passed to the API Lambda. Treat `.provisionless` as sensitive because it contains this secret. |
+| `emailFrom`                                | `--email-from`               | SES sender address for reset emails.                                                                                            |
+| `alarmEmail`                               | `--alarm-email`              | Alarm notification subscription address.                                                                                        |
+| `apiLogLevel`                              | `--api-log-level`            | Saved API request log level.                                                                                                    |
+| `logRetention`                             | `--log-retention`            | Saved Lambda log retention in days.                                                                                             |
+| `lambdaMemory`                             | `--lambda-memory`            | Saved Lambda memory override in MB.                                                                                             |
+
+Resolution rules:
+
+- Region: `--region`, then saved `region`, then `AWS_REGION`, then prompt (default `us-east-1`).
+- Prefix: `--prefix`, then prompt or reuse saved prefix. Prefixes must match
+  `^[a-z][a-z0-9-]{1,28}$`.
+- Media bucket: `--media-bucket`, then prompt/reuse; the prefix is prepended unless already present.
+- Domains: flags override saved values; any domain/provider flag reuses saved fields for omitted
+  values. Provider flags switch providers and clear the other saved provider. With no flags, saved
+  domains are offered for reuse (default yes), otherwise prompts run.
+- Explicit options are saved when provided (for example log retention, memory, API log level, email,
+  alarm email); dry runs do not persist changes.
+
+## Deploy artifacts and caching
+
+`deploy` needs two build outputs: the API Lambda bundle and the admin OpenNext bundle.
+
+- **Inside a Provisionless source checkout** (the CLI walks up from the current directory looking
+  for `packages/api/package.json`): it builds the API bundle and admin site locally from the checkout
+  sources. `--no-admin` skips the admin build and admin resources. Use this when developing the CLI
+  or Provisionless itself.
+- **Outside a source checkout** (for example `npx @provisionless/cli deploy` from an empty project
+  folder): the CLI downloads the artifacts for its own version from the matching GitHub release tag
+  `provisionless-vX.Y.Z`, verifies them against `provisionless-vX.Y.Z-SHA256SUMS`, and caches them.
+  Asset names are `provisionless-api-vX.Y.Z.zip` and `provisionless-admin-vX.Y.Z.zip`. An API-only
+  deploy with `--no-admin` does not need the admin artifact.
+- **Cache location**: `PROVISIONLESS_CACHE_DIR` if set; otherwise the per-user cache directory
+  (`~/Library/Caches/provisionless` on macOS, `$XDG_CACHE_HOME/provisionless` or
+  `~/.cache/provisionless` on Linux, `%LOCALAPPDATA%\provisionless\Cache` on Windows), under a
+  `v<version>` directory. Cached entries are reused by later deploys of the same version; corrupt or
+  incomplete entries can be fixed by deleting the version directory and retrying.
+- **Release mirror**: `PROVISIONLESS_RELEASE_BASE_URL` replaces the default GitHub release download
+  base URL (trailing slashes are normalized). Checksums are still verified.
+
+## IAM permissions
+
+The exact permission set depends on the flags used. A practical least-privilege deployment uses a
+dedicated IAM role/user rather than the account root user. Service-level requirements:
+
+| Operation            | Services / permissions                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `deploy`             | IAM (create/get/attach/put policy/tag/pass role for the API and admin Lambda roles), Lambda (function CRUD/config/code/Function URLs/permissions/event source mappings/tags), API Gateway v2 (APIs, integrations, routes, stages, domain names, mappings, tags), S3 (media and admin assets buckets, objects, bucket policy/tags), DynamoDB (tables, TTL, items for seeding, tags), SQS (revalidation FIFO queue and DLQ, attributes, tags), SNS (alarm topic/subscription, tags), CloudWatch (alarms, dashboard, tags), CloudWatch Logs (log groups, retention, resource policies, access logs), CloudFront (distributions, OACs, functions, tags), STS `GetCallerIdentity`; when used: ACM (request/reuse/tag certificates), Route 53 (list hosted zones, change record sets), SES (create/get/tag identity), Cloudflare API via token (external, not IAM). |
+| `deploy --preflight` | The deploy permissions are simulated with `iam:SimulatePrincipalPolicy`; assumed-role sessions also need `iam:GetRole`. The caller cannot simulate the account root user or federated users.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `list`               | Read-only: Resource Groups Tagging API (`tag:GetResources`), CloudFront (list/get distribution), API Gateway (get APIs, stages, domain names, mappings), and `account:ListRegions` when searching all enabled regions. Passing `--region` avoids listing regions.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `status`             | Same read-only discovery permissions as `list`; optional HTTP probes to the admin URL and API `/openapi.json`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `undeploy`           | Delete/update permissions for all resources in the deployment, including IAM role teardown, Lambda/API Gateway/S3/DynamoDB/SQS/SNS/CloudWatch/CloudFront/ACM/Route 53 where configured.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+
+The preflight check is advisory: it covers identity policies and SCPs but not resource policies,
+service quotas, region opt-in, SES sandbox status, Cloudflare token permissions, or permissions for
+resource ids that do not exist yet.
+
+## Limitations and caveats
+
+- **No IaC state**: Provisionless provisions with AWS SDK calls and tags; there is no CloudFormation or
+  Terraform state. Discovery relies on resource tags and `.provisionless`.
+- **One account, region, and prefix per command**: deploy and undeploy act in one account/region.
+  The same prefix can exist in multiple regions, but `list` reports both and `status` requires
+  `--region` when the prefix is ambiguous.
+- **AWS account restrictions**: New AWS accounts may have reduced Lambda memory quotas (use
+  `--lambda-memory` to deploy below the cap) and may need CloudFront access enabled or AWS Support
+  contact before creating distributions. Use `--no-admin` for an API-only deployment that avoids
+  CloudFront.
+- **CloudFront propagation**: Creating or disabling a CloudFront distribution can take several
+  minutes; `list`/`status` report `deploying` until the distribution is deployed, and undeploy waits
+  for disable before deletion.
+- **Dry-run is not offline for AWS**: `--dry-run` avoids changes but still performs read-only AWS
+  calls and requires AWS credentials. `help`, `--version`, and Cloudflare validation planning do not
+  require credentials.
+- **DNS providers**: Automatic DNS is supported only for Route 53 and Cloudflare. Other providers use
+  the manual two-pass flow. Cloudflare supports one active zone covering all managed hosts; records
+  are DNS-only (no proxying); Cloudflare DNS records are not deleted by undeploy; conflicting
+  non-CNAME records on an ACM validation host fail instead of being replaced. Route 53 alias/validation
+  records managed by the CLI are deleted on undeploy.
+- **Admin and API domain pairing**: Admin always uses an apex/`www` pair with a 301 redirect to the
+  configured admin host; API uses one host. Wildcard certificates are not requested. Pending
+  certificates without a DNS provider leave domains unattached until validation and a re-deploy.
+- **`--no-domains`**: Ignores saved domains for that run without deleting them; cannot be combined with
+  any domain or provider flag.
+- **Test user**: `deploy` always seeds one admin test user; there is no flag to skip seeding. Its
+  credentials are printed by the CLI, and an existing user is updated in place.
+- **SES**: Starts in the sandbox; sender and recipients must be verified until production access is
+  granted. Without `--email-from`, reset links are logged by the API. Undeploy leaves SES identities.
+- **Alarms and cost**: Each deployment creates CloudWatch alarms, a dashboard, and an SNS topic. These
+  and AWS resources such as CloudFront, Lambda, DynamoDB, S3, and ACM can incur charges. Create an AWS
+  Budget in `us-east-1` for account-level spend protection.
+- **Undeploy is destructive without `--keep-data`**: `--no-keep-data` permanently deletes S3 objects and
+  DynamoDB tables. Lambda logs are kept unless `--delete-logs`; the API Gateway access log group is
+  always deleted; Cloudflare DNS records, SES identities, and `.provisionless` remain.
+- **Other helpers**: The CLI does not load `.env` files, manage arbitrary external resources, migrate
+  data between prefixes or accounts, or provide backups. Content and media live in DynamoDB and S3 in
+  the deployment's account; cleaning them up requires credentials for that account.
