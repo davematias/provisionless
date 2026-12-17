@@ -315,6 +315,61 @@ it("upserts Route 53 alias records when a hosted zone is configured", async () =
   expect(change?.input.ChangeBatch?.Changes).toHaveLength(4);
 });
 
+it("upserts Cloudflare DNS-only CNAME records when a Cloudflare zone is configured", async () => {
+  const commands: unknown[] = [];
+  const logs: string[] = [];
+  const calls: unknown[] = [];
+  const ctx = createContext(createSend(commands, () => ({})));
+  ctx.log = (message: string) => logs.push(message);
+  ctx.cloudflareZone = "example.com";
+  ctx.cloudflareZoneId = "zone-1";
+  ctx.cloudflare = {
+    resolveZone: async () => ({ id: "zone-1", name: "example.com" }),
+    ensureValidationRecords: async () => undefined,
+    ensureSiteRecords: async (...args) => {
+      calls.push(args);
+    },
+  };
+
+  await configureAdminDns(ctx, ["example.com", "www.example.com"], "dist.cloudfront.net");
+
+  expect(commands).toEqual([]);
+  expect(calls).toEqual([["zone-1", ["example.com", "www.example.com"], "dist.cloudfront.net"]]);
+  expect(
+    logs.some((message) => message.includes("upserting Cloudflare DNS-only CNAME records")),
+  ).toBe(true);
+});
+
+it("plans Cloudflare admin DNS changes during a dry run without calling the API", async () => {
+  const commands: unknown[] = [];
+  const logs: string[] = [];
+  const calls: unknown[] = [];
+  const ctx = createContext(
+    createSend(commands, () => ({})),
+    true,
+  );
+  ctx.log = (message: string) => logs.push(message);
+  ctx.cloudflareZone = "example.com";
+  ctx.cloudflare = {
+    resolveZone: async () => ({ id: "zone-1", name: "example.com" }),
+    ensureValidationRecords: async () => undefined,
+    ensureSiteRecords: async (...args) => {
+      calls.push(args);
+    },
+  };
+
+  await configureAdminDns(ctx, ["example.com", "www.example.com"], "dist.cloudfront.net");
+
+  expect(calls).toEqual([]);
+  expect(
+    logs.some((message) =>
+      message.includes(
+        "would upsert Cloudflare DNS-only CNAME records for example.com, www.example.com -> dist.cloudfront.net",
+      ),
+    ),
+  ).toBe(true);
+});
+
 it("prints the DNS target when no hosted zone is configured", async () => {
   const commands: unknown[] = [];
   const logs: string[] = [];

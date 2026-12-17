@@ -44,6 +44,9 @@ and relationship, and discovery reaches them through their tagged parent.
 - **IAM inline policies and attached managed policies** — the roles are tagged; policy documents are
   not.
 - **Route 53 records** — records cannot be tagged, and the hosted zone is pre-existing and user-owned.
+- **Cloudflare DNS records** — external to AWS, cannot be tagged, and are not deleted by `undeploy`; the
+  Cloudflare zone is pre-existing and user-owned, and the API token comes only from
+  `CLOUDFLARE_API_TOKEN` at deploy time.
 - **CloudFront managed cache and origin request policies** — AWS-managed policy IDs, not created by
   `deploy`.
 

@@ -49,7 +49,11 @@ Options:
 - `--admin-domain <domain>` / `--api-domain <domain>` — custom domains for the admin site and API
   (prompted when omitted; leave blank to deploy without a custom domain).
 - `--hosted-zone <id-or-name>` — Route 53 hosted zone used to create DNS records automatically;
-  without it the CLI prints the records to add yourself.
+  without a DNS provider the CLI prints the records to add yourself.
+- `--cloudflare-zone <zone-name-or-id>` — Cloudflare zone used to create DNS records automatically
+  for admin/API domains inside that zone. Requires `CLOUDFLARE_API_TOKEN` in the environment with
+  `Zone:Read` and `DNS:Edit`; cannot be combined with `--hosted-zone`. Saved in `.provisionless`
+  (the token is never saved).
 - `--no-domains` — skip custom-domain configuration entirely and deploy without domains; useful for
   non-interactive runs (scripts and CI) when you do not want custom domains.
 - `--no-admin` — deploy only the API, media bucket, and users tables; skip the admin site,
@@ -143,7 +147,8 @@ Domain resources recorded in `.provisionless` are removed too: the API Gateway c
 mappings, the Route 53 alias and ACM-validation records for the managed admin/API domains (the CLI only
 deletes records it created, never unrelated records in the zone), the CloudFront redirect function, and
 the ACM certificates (ACM keeps deleted certificates recoverable for 7 days). Certificates still in use
-during a teardown are reported so a later undeploy can remove them.
+during a teardown are reported so a later undeploy can remove them. Cloudflare DNS records created
+with `--cloudflare-zone` are **not** deleted by `undeploy`; remove them in Cloudflare if needed.
 
 ### Help
 
@@ -164,9 +169,49 @@ The region comes from `--region`, otherwise from the saved `.provisionless` conf
 ### Custom domains
 
 Set `--admin-domain` and/or `--api-domain` to serve the admin site and API on your own domains. If a
-`--hosted-zone` is given, DNS records are created in Route 53 automatically; otherwise the CLI prints
-the records to add. The domains and hosted zone are saved in `.provisionless` and offered for reuse.
-Leave the prompts blank to deploy without custom domains.
+`--hosted-zone` is given, DNS records are created in Route 53 automatically; if `--cloudflare-zone` is
+given, DNS records are created in Cloudflare automatically (see [Cloudflare DNS](#cloudflare-dns));
+otherwise the CLI prints the records to add. The domains, hosted zone, and Cloudflare zone are saved in
+`.provisionless` and offered for reuse. Leave the prompts blank to deploy without custom domains.
+
+`--hosted-zone` and `--cloudflare-zone` cannot be combined. Passing either flag switches to that
+provider and clears the other provider saved previously; `--no-domains` cannot be combined with
+domains or any DNS provider flag.
+
+### Cloudflare DNS
+
+To let the CLI manage DNS in Cloudflare:
+
+1. Create a Cloudflare API token scoped to the zone(s) containing your admin and API domains, with
+   **Zone → Zone → Read** and **Zone → DNS → Edit** permissions (Zone Resources limited to the zone).
+2. Export it in the environment. It is read only from `CLOUDFLARE_API_TOKEN`, is never accepted as a
+   CLI argument, is never written to `.provisionless`, and is redacted from error messages:
+   ```bash
+   export CLOUDFLARE_API_TOKEN=...
+   provisionless deploy \
+     --admin-domain admin.example.com \
+     --api-domain api.example.com \
+     --cloudflare-zone example.com
+   ```
+3. `--cloudflare-zone` accepts a zone name (for example `example.com`) or a 32-character Cloudflare
+   zone id. The zone must be active. Every managed host — the admin canonical name, its `www`/apex
+   sibling, and the API domain — must be inside that zone; deploy validates this before provisioning
+   and fails if a domain is outside it.
+
+With a Cloudflare zone configured, deploy:
+
+- creates or updates the ACM DNS validation CNAMEs for the admin and API certificates in Cloudflare,
+  waits for both certificates to be issued, and builds the admin/API custom domains in the same run;
+- creates or updates **DNS-only (unproxied)** CNAME records for the admin canonical and `www`/apex
+  hostnames pointing at the CloudFront distribution, and for the API domain pointing at the API
+  Gateway regional custom-domain target;
+- leaves other record types (TXT, MX, etc.) alone. On the managed admin/API hostnames a conflicting
+  A/AAAA/CNAME record is replaced by the required DNS-only CNAME; an ACM validation host with a
+  conflicting non-CNAME record fails with a clear error instead of replacing it.
+
+`--dry-run` prints the planned Cloudflare operations without requiring the token or making Cloudflare
+API calls. `undeploy` deletes AWS resources and Route 53 records but leaves Cloudflare DNS records in
+place; remove them manually if you want to clean up the zone.
 
 For the admin site, the domain is attached to the CloudFront distribution together with its certificate.
 When the admin domain is an apex (for example `example.com`) its `www` variant is attached too (and the
@@ -187,10 +232,10 @@ not issued yet, the deploy keeps the generated `execute-api` URL and prints guid
 For each configured domain the CLI requests an ACM certificate (or reuses an existing one for the
 same domains): the admin certificate is created in `us-east-1`, which CloudFront requires, and the API
 certificate in the deployment region. The admin certificate also covers the `www`/apex sibling that is
-aliased to the distribution. When a `--hosted-zone` is configured, the CLI creates the DNS
-validation records in Route 53 and waits for the certificate to be issued. Without one, it prints the
-CNAME records to add and tells you how to continue once they are validated. Certificate ARNs are
-saved in `.provisionless` so later deploy steps can reference them.
+aliased to the distribution. When a `--hosted-zone` or `--cloudflare-zone` is configured, the CLI
+creates the DNS validation records in that provider and waits for the certificate to be issued.
+Without a DNS provider, it prints the CNAME records to add and tells you how to continue once they
+are validated. Certificate ARNs are saved in `.provisionless` so later deploy steps can reference them.
 
 Pass `--no-domains` to skip custom-domain configuration entirely, so a deploy runs unattended without
 prompting. Saved domains are ignored for that run but are left in `.provisionless`, so a later deploy
@@ -201,7 +246,9 @@ without the flag can still reuse them.
 Deployments are namespaced by an app prefix. When `--prefix` is not passed, the CLI prompts for one
 and saves it (with other deployment settings) to a local `.provisionless` file in the current project
 directory (the repository root inside a source checkout). On later runs it offers to reuse the saved
-prefix. `.provisionless` is gitignored and must never be committed.
+prefix. The file can contain `adminDomain`, `apiDomain`, `hostedZone` or `cloudflareZone`, certificate
+ARNs, and a generated JWT secret; it never contains the Cloudflare API token. `.provisionless` is
+gitignored and must never be committed.
 
 ### Media bucket
 

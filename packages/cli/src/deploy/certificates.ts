@@ -6,6 +6,7 @@ import {
   waitForCertificateIssued,
   type DnsValidationRecord,
 } from "../aws/acm.ts";
+import type { CloudflareDnsClient } from "../aws/cloudflare.ts";
 import { adminSiteNames } from "../aws/domains.ts";
 import { resolveHostedZoneId, upsertValidationRecords } from "../aws/route53.ts";
 import { deploymentTagList, type AwsTag } from "../aws/tags.ts";
@@ -27,6 +28,9 @@ interface EnsureDomainCertificateOptions {
   existingArn?: string;
   useHostedZone: boolean;
   hostedZoneId?: string;
+  useCloudflare: boolean;
+  cloudflare?: CloudflareDnsClient;
+  cloudflareZoneId?: string;
   route53: Route53Client;
   dryRun: boolean;
   log: Logger;
@@ -64,6 +68,17 @@ async function ensureDomainCertificate(
     tags: options.tags,
   });
 
+  if (options.dryRun) {
+    if (options.useCloudflare) {
+      options.log(`would create Cloudflare DNS validation records for ${options.domain}`);
+    } else if (options.useHostedZone) {
+      options.log(`would create ACM validation records for ${options.domain}`);
+    }
+    return {
+      ...(ensured.certificateArn ? { certificateArn: ensured.certificateArn } : {}),
+      issued: false,
+    };
+  }
   if (!ensured.certificateArn) {
     return { issued: false };
   }
@@ -71,12 +86,19 @@ async function ensureDomainCertificate(
     return { certificateArn: ensured.certificateArn, issued: true };
   }
 
-  if (!options.useHostedZone) {
+  if (!options.useHostedZone && !options.useCloudflare) {
     printValidationInstructions(options.log, options.domain, ensured.records);
     return { certificateArn: ensured.certificateArn, issued: false };
   }
 
-  if (ensured.records.length > 0) {
+  if (options.useCloudflare) {
+    if (options.dryRun || !options.cloudflare || options.cloudflareZoneId === undefined) {
+      options.log(`would create Cloudflare DNS validation records for ${options.domain}`);
+    } else if (ensured.records.length > 0) {
+      options.log(`creating Cloudflare DNS validation records for ${options.domain}`);
+      await options.cloudflare.ensureValidationRecords(options.cloudflareZoneId, ensured.records);
+    }
+  } else if (ensured.records.length > 0) {
     if (options.dryRun || options.hostedZoneId === undefined) {
       options.log(`would create ACM validation records for ${options.domain}`);
     } else {
@@ -104,6 +126,7 @@ export async function ensureCertificates(
 
   const existing = loadConfig(ctx.repoRoot);
   const useHostedZone = ctx.hostedZone !== undefined;
+  const useCloudflare = ctx.cloudflareZone !== undefined;
   const hostedZoneId =
     useHostedZone && !ctx.dryRun
       ? await resolveHostedZoneId(ctx.clients.route53, ctx.hostedZone ?? "")
@@ -117,6 +140,9 @@ export async function ensureCertificates(
       existingArn: existing?.adminCertificateArn,
       useHostedZone,
       hostedZoneId,
+      useCloudflare,
+      cloudflare: ctx.cloudflare,
+      cloudflareZoneId: ctx.cloudflareZoneId,
       route53: ctx.clients.route53,
       dryRun: ctx.dryRun,
       log: ctx.log,
@@ -133,6 +159,9 @@ export async function ensureCertificates(
       existingArn: existing?.apiCertificateArn,
       useHostedZone,
       hostedZoneId,
+      useCloudflare,
+      cloudflare: ctx.cloudflare,
+      cloudflareZoneId: ctx.cloudflareZoneId,
       route53: ctx.clients.route53,
       dryRun: ctx.dryRun,
       log: ctx.log,

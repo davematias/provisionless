@@ -408,6 +408,68 @@ it("creates a regional custom domain, maps the default stage, and returns the cu
   expect(mapping?.input.Stage).toBe("$default");
 });
 
+it("upserts a Cloudflare DNS-only CNAME pointing at the regional domain target", async () => {
+  const commands: unknown[] = [];
+  const logs: string[] = [];
+  const calls: unknown[] = [];
+  const ctx = createDomainContext(
+    commands,
+    availableDomain(),
+    { apiDomain: "api.example.com", apiCertificateArn: CERT_ARN, apiCertificateIssued: true },
+    logs,
+  );
+  ctx.cloudflareZone = "example.com";
+  ctx.cloudflareZoneId = "zone-1";
+  ctx.cloudflare = {
+    resolveZone: async () => ({ id: "zone-1", name: "example.com" }),
+    ensureValidationRecords: async () => undefined,
+    ensureSiteRecords: async (...args) => {
+      calls.push(args);
+    },
+  };
+
+  await ensureApiDomain(ctx, "api123");
+
+  expect(commands.some((command) => command instanceof ChangeResourceRecordSetsCommand)).toBe(
+    false,
+  );
+  expect(calls).toEqual([
+    ["zone-1", ["api.example.com"], "abc123.apigateway.us-east-1.amazonaws.com"],
+  ]);
+  expect(
+    logs.some((message) => message.includes("upserting Cloudflare DNS-only CNAME record")),
+  ).toBe(true);
+});
+
+it("plans the Cloudflare API DNS record during a dry run", async () => {
+  const commands: unknown[] = [];
+  const logs: string[] = [];
+  const ctx = createDomainContext(
+    commands,
+    availableDomain(),
+    { apiDomain: "api.example.com", apiCertificateArn: CERT_ARN, dryRun: true },
+    logs,
+  );
+  ctx.cloudflareZone = "example.com";
+
+  const url = await ensureApiDomain(ctx, "api123");
+
+  expect(url).toBe("https://api.example.com");
+  expect(
+    logs.some((message) =>
+      message.includes("would upsert Cloudflare DNS-only CNAME record for api.example.com"),
+    ),
+  ).toBe(true);
+  expect(
+    commands.some(
+      (command) =>
+        command instanceof CreateDomainNameCommand ||
+        command instanceof CreateApiMappingCommand ||
+        command instanceof ChangeResourceRecordSetsCommand,
+    ),
+  ).toBe(false);
+});
+
 it("prints the DNS target and does not touch Route 53 without a hosted zone", async () => {
   const commands: unknown[] = [];
   const logs: string[] = [];

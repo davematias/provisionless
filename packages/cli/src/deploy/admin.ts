@@ -572,6 +572,20 @@ export async function configureAdminDns(
     });
     return;
   }
+  if (ctx.cloudflareZone) {
+    if (ctx.dryRun) {
+      ctx.log(
+        `would upsert Cloudflare DNS-only CNAME records for ${names.join(", ")} -> ${distributionDomain}`,
+      );
+      return;
+    }
+    if (!ctx.cloudflare || ctx.cloudflareZoneId === undefined) {
+      throw new Error("Cloudflare DNS is not configured for this deployment");
+    }
+    ctx.log(`upserting Cloudflare DNS-only CNAME records for ${names.join(", ")}`);
+    await ctx.cloudflare.ensureSiteRecords(ctx.cloudflareZoneId, names, distributionDomain);
+    return;
+  }
   ctx.log(
     `add A/AAAA alias records in your DNS provider pointing ${names.join(", ")} to ${distributionDomain}`,
   );
