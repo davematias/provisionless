@@ -9,11 +9,6 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-  DatePicker,
-  DateRangePicker,
-  Input,
-  Label,
-  MarkdownEditor,
 } from "@provisionless/design-system";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -23,47 +18,25 @@ import {
   ContentApiError,
   contentErrorMessage,
   createContentEntry,
+  getFieldModel,
   updateContentEntry,
   type ContentEntry,
   type ContentEntryValue,
   type ContentEntryValues,
   type ContentFieldError,
   type ContentType,
-  type DateIntervalValue,
 } from "../lib/content.ts";
-
-const EMPTY_DATE_INTERVAL: DateIntervalValue = { start: "", end: "" };
-
-function isDateIntervalValue(value: ContentEntryValue | undefined): value is DateIntervalValue {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof value.start === "string" &&
-    typeof value.end === "string"
-  );
-}
+import { ENTRY_FIELD_COMPONENTS } from "./content-entry-fields/index.ts";
 
 function initialValues(
   contentType: ContentType,
   entry: ContentEntry | undefined,
 ): ContentEntryValues {
-  return Object.fromEntries(
-    contentType.fields.map((field) => {
-      const current = entry?.values[field.name];
-      if (field.type === "boolean") {
-        return [field.name, typeof current === "boolean" ? current : false];
-      }
-      if (field.type === "date-interval") {
-        return [
-          field.name,
-          isDateIntervalValue(current)
-            ? { start: current.start, end: current.end }
-            : { ...EMPTY_DATE_INTERVAL },
-        ];
-      }
-      return [field.name, typeof current === "string" ? current : ""];
-    }),
-  );
+  const initial: ContentEntryValues = {};
+  for (const field of contentType.fields) {
+    initial[field.name] = getFieldModel(field.type).readValue(entry?.values[field.name]);
+  }
+  return initial;
 }
 
 function valuesForRequest(
@@ -72,23 +45,13 @@ function valuesForRequest(
 ): ContentEntryValues {
   const payload: ContentEntryValues = {};
   for (const field of contentType.fields) {
-    const value = values[field.name];
-    if (value === undefined) {
-      continue;
+    const value = getFieldModel(field.type).toRequestValue(
+      values[field.name],
+      field.required ?? false,
+    );
+    if (value !== undefined) {
+      payload[field.name] = value;
     }
-    if (!field.required && field.type === "date" && value === "") {
-      continue;
-    }
-    if (
-      !field.required &&
-      field.type === "date-interval" &&
-      isDateIntervalValue(value) &&
-      value.start === "" &&
-      value.end === ""
-    ) {
-      continue;
-    }
-    payload[field.name] = value;
   }
   return payload;
 }
@@ -152,112 +115,23 @@ export default function ContentEntryForm({
             const invalid = fieldError !== undefined;
             const errorId = `${id}-error`;
             const describedBy = invalid ? errorId : undefined;
-            const value = values[field.name];
-            const errorMessage = fieldError ? (
-              <p id={errorId} className="text-sm text-destructive">
-                {fieldError.message}
-              </p>
-            ) : null;
-
-            if (field.type === "boolean") {
-              return (
-                <div key={field.name} className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <input
-                      id={id}
-                      type="checkbox"
-                      className="size-4 rounded border-input"
-                      checked={value === true}
-                      onChange={(event) => setValue(field.name, event.target.checked)}
-                      aria-invalid={invalid || undefined}
-                      aria-describedby={describedBy}
-                    />
-                    <Label htmlFor={id}>
-                      {field.name}
-                      {field.required ? " (required)" : ""}
-                    </Label>
-                  </div>
-                  {errorMessage}
-                </div>
-              );
-            }
-
-            if (field.type === "date-interval") {
-              const range = isDateIntervalValue(value) ? value : EMPTY_DATE_INTERVAL;
-              return (
-                <fieldset key={field.name} className="space-y-2">
-                  <legend className="text-sm leading-none font-medium">
-                    {field.name}
-                    {field.required ? " *" : ""}
-                  </legend>
-                  <DateRangePicker
-                    id={id}
-                    value={range}
-                    onChange={(next) => setValue(field.name, next)}
-                    required={field.required}
-                    invalid={invalid}
-                    groupLabel={field.name}
-                  />
-                  {errorMessage}
-                </fieldset>
-              );
-            }
-
-            if (field.type === "markdown") {
-              return (
-                <div key={field.name} className="space-y-2">
-                  <Label htmlFor={id}>
-                    {field.name}
-                    {field.required ? " *" : ""}
-                  </Label>
-                  <MarkdownEditor
-                    id={id}
-                    value={typeof value === "string" ? value : ""}
-                    onChange={(next) => setValue(field.name, next)}
-                    required={field.required}
-                    invalid={invalid}
-                    aria-describedby={describedBy}
-                  />
-                  {errorMessage}
-                </div>
-              );
-            }
-
-            if (field.type === "date") {
-              return (
-                <div key={field.name} className="space-y-2">
-                  <Label htmlFor={id}>
-                    {field.name}
-                    {field.required ? " *" : ""}
-                  </Label>
-                  <DatePicker
-                    id={id}
-                    value={typeof value === "string" ? value : ""}
-                    onChange={(next) => setValue(field.name, next)}
-                    required={field.required}
-                    invalid={invalid}
-                    aria-describedby={describedBy}
-                  />
-                  {errorMessage}
-                </div>
-              );
-            }
+            const FieldComponent = ENTRY_FIELD_COMPONENTS[field.type];
 
             return (
               <div key={field.name} className="space-y-2">
-                <Label htmlFor={id}>
-                  {field.name}
-                  {field.required ? " *" : ""}
-                </Label>
-                <Input
+                <FieldComponent
+                  field={field}
                   id={id}
-                  value={typeof value === "string" ? value : ""}
-                  onChange={(event) => setValue(field.name, event.target.value)}
-                  required={field.required}
-                  aria-invalid={invalid || undefined}
-                  aria-describedby={describedBy}
+                  value={values[field.name]}
+                  onChange={(next) => setValue(field.name, next)}
+                  invalid={invalid}
+                  describedBy={describedBy}
                 />
-                {errorMessage}
+                {fieldError ? (
+                  <p id={errorId} className="text-sm text-destructive">
+                    {fieldError.message}
+                  </p>
+                ) : null}
               </div>
             );
           })}
