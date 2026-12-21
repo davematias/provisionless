@@ -50,6 +50,14 @@ function editableFields(contentType: ContentType | undefined): EditableField[] {
 const selectClasses =
   "h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30";
 
+const FIELD_TYPE_OPTIONS: readonly { value: ContentFieldType; label: string }[] = [
+  { value: "string", label: "String" },
+  { value: "boolean", label: "Boolean" },
+  { value: "date", label: "Date" },
+  { value: "date-interval", label: "Date interval" },
+  { value: "markdown", label: "Multi-line text (Markdown)" },
+];
+
 export default function ContentTypeEditor({ initial }: { initial?: ContentType }) {
   const router = useRouter();
   const [slug, setSlug] = useState(initial?.slug ?? "");
@@ -168,8 +176,11 @@ export default function ContentTypeEditor({ initial }: { initial?: ContentType }
                       updateField(index, { type: event.target.value as ContentFieldType })
                     }
                   >
-                    <option value="string">String</option>
-                    <option value="boolean">Boolean</option>
+                    {FIELD_TYPE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <label className="flex h-9 items-center gap-2 text-sm">

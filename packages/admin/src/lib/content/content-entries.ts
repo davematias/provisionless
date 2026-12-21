@@ -1,7 +1,13 @@
 import { request } from "./client.ts";
 import { ContentApiError } from "./errors.ts";
 
-export type ContentEntryValue = string | boolean;
+/** Start and end ISO calendar dates (`YYYY-MM-DD`) stored by a `date-interval` field. */
+export interface DateIntervalValue {
+  start: string;
+  end: string;
+}
+
+export type ContentEntryValue = string | boolean | DateIntervalValue;
 
 export type ContentEntryValues = Record<string, ContentEntryValue>;
 

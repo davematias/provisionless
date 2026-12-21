@@ -12,4 +12,5 @@ export type {
   ContentEntry,
   ContentEntryValue,
   ContentEntryValues,
+  DateIntervalValue,
 } from "./content/content-entries.ts";

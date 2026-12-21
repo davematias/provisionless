@@ -1,7 +1,7 @@
 import { request } from "./client.ts";
 import { ContentApiError } from "./errors.ts";
 
-export type ContentFieldType = "string" | "boolean";
+export type ContentFieldType = "string" | "boolean" | "date" | "date-interval" | "markdown";
 
 export interface ContentField {
   name: string;
