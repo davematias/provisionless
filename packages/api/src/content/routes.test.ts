@@ -220,6 +220,57 @@ it("rejects unknown entry fields and missing values", async () => {
   expect(missingValues.status).toBe(400);
 });
 
+it("stores valid date, date-interval, and markdown values and rejects invalid ones", async () => {
+  const cookie = await login("ada");
+  const schemaResponse = await request(cookie, "PUT", "/content-types/event", {
+    name: "Event",
+    fields: [
+      { name: "startsOn", type: "date", required: true },
+      { name: "window", type: "date-interval", required: true },
+      { name: "notes", type: "markdown" },
+    ],
+  });
+  expect(schemaResponse.status).toBe(200);
+  const schemaBody = (await schemaResponse.json()) as {
+    contentType: { fields: { type: string }[] };
+  };
+  expect(schemaBody.contentType.fields.map((field) => field.type)).toEqual([
+    "date",
+    "date-interval",
+    "markdown",
+  ]);
+
+  const values = {
+    startsOn: "2026-12-21",
+    window: { start: "2026-12-10", end: "2026-12-20" },
+    notes: "# Notes\n\n- **Bold** item",
+  };
+  const created = await request(cookie, "POST", "/content/event", { values });
+  expect(created.status).toBe(201);
+  const createdBody = (await created.json()) as {
+    entry: { values: Record<string, unknown> };
+  };
+  expect(createdBody.entry.values).toEqual(values);
+
+  const invalid = await request(cookie, "POST", "/content/event", {
+    values: {
+      startsOn: "2026-02-30",
+      window: { start: "2026-12-20", end: "2026-12-10" },
+      notes: 42,
+    },
+  });
+  expect(invalid.status).toBe(400);
+  const invalidBody = (await invalid.json()) as {
+    errors: { field: string; message: string }[];
+  };
+  expect(invalidBody.errors).toEqual([
+    { field: "startsOn", message: "Expected a valid date in YYYY-MM-DD format" },
+    { field: "window", message: "Date interval end must be on or after the start date" },
+    { field: "notes", message: "Expected a Markdown string" },
+  ]);
+  expect(contentEntries.entries.size).toBe(1);
+});
+
 it("rejects invalid schema updates with field errors", async () => {
   const cookie = await login("ada");
 

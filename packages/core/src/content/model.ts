@@ -1,7 +1,19 @@
 /** Content field types a schema may declare. */
-export const CONTENT_FIELD_TYPES = ["string", "boolean"] as const;
+export const CONTENT_FIELD_TYPES = [
+  "string",
+  "boolean",
+  "date",
+  "date-interval",
+  "markdown",
+] as const;
 
 export type ContentFieldType = (typeof CONTENT_FIELD_TYPES)[number];
+
+/** Start and end ISO calendar dates (`YYYY-MM-DD`) stored by a `date-interval` field. */
+export interface DateIntervalValue {
+  start: string;
+  end: string;
+}
 
 export interface ContentField {
   name: string;
@@ -20,7 +32,7 @@ export interface ContentType extends ContentTypeInput {
   updatedAt: string;
 }
 
-export type ContentEntryValue = string | boolean;
+export type ContentEntryValue = string | boolean | DateIntervalValue;
 
 export type ContentEntryValues = Record<string, ContentEntryValue>;
 
@@ -38,13 +50,55 @@ export interface ContentValidationError {
 }
 
 const SLUG_PATTERN = /^[a-z][a-z0-9-]*$/;
+const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isFieldType(value: unknown): value is ContentFieldType {
-  return value === "string" || value === "boolean";
+  return typeof value === "string" && (CONTENT_FIELD_TYPES as readonly string[]).includes(value);
+}
+
+function isLeapYear(year: number): boolean {
+  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+}
+
+function isValidCalendarDate(value: string): boolean {
+  const match = ISO_DATE_PATTERN.exec(value);
+  if (!match) {
+    return false;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1) {
+    return false;
+  }
+  const maxDay = month === 2 && isLeapYear(year) ? 29 : (MONTH_DAYS[month - 1] ?? 0);
+  return day <= maxDay;
+}
+
+function validateDateIntervalValue(value: unknown): string | undefined {
+  if (!isRecord(value)) {
+    return "Expected a date interval with start and end dates";
+  }
+  const keys = Object.keys(value);
+  if (keys.some((key) => key !== "start" && key !== "end")) {
+    return "Date interval may only contain start and end";
+  }
+  const { start, end } = value;
+  if (typeof start !== "string" || !isValidCalendarDate(start)) {
+    return "Date interval start must be a valid date in YYYY-MM-DD format";
+  }
+  if (typeof end !== "string" || !isValidCalendarDate(end)) {
+    return "Date interval end must be a valid date in YYYY-MM-DD format";
+  }
+  if (end < start) {
+    return "Date interval end must be on or after the start date";
+  }
+  return undefined;
 }
 
 /**
@@ -120,7 +174,7 @@ export function validateContentType(input: unknown): ContentValidationError[] {
     if (!isFieldType(field.type)) {
       errors.push({
         field: `${path}.type`,
-        message: 'Field type must be "string" or "boolean"',
+        message: `Field type must be one of ${CONTENT_FIELD_TYPES.map((type) => `"${type}"`).join(", ")}`,
       });
     }
 
@@ -156,11 +210,37 @@ export function validateContentEntryValues(
     }
 
     const value = values[field.name];
-    if (field.type === "string" && typeof value !== "string") {
-      errors.push({ field: field.name, message: "Expected a string" });
-    }
-    if (field.type === "boolean" && typeof value !== "boolean") {
-      errors.push({ field: field.name, message: "Expected a boolean" });
+    switch (field.type) {
+      case "string":
+        if (typeof value !== "string") {
+          errors.push({ field: field.name, message: "Expected a string" });
+        }
+        break;
+      case "boolean":
+        if (typeof value !== "boolean") {
+          errors.push({ field: field.name, message: "Expected a boolean" });
+        }
+        break;
+      case "date":
+        if (typeof value !== "string" || !isValidCalendarDate(value)) {
+          errors.push({
+            field: field.name,
+            message: "Expected a valid date in YYYY-MM-DD format",
+          });
+        }
+        break;
+      case "date-interval": {
+        const message = validateDateIntervalValue(value);
+        if (message) {
+          errors.push({ field: field.name, message });
+        }
+        break;
+      }
+      case "markdown":
+        if (typeof value !== "string") {
+          errors.push({ field: field.name, message: "Expected a Markdown string" });
+        }
+        break;
     }
   }
 

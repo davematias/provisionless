@@ -30,9 +30,17 @@ admin user. A successful password reset or disabling the user invalidates existi
 
 ## Content types
 
-Content types are schemas with a slug, a name, and fields. A field has a name, a type (`string` or
-`boolean`), and an optional `required` flag. Admins manage schemas with `PUT /content-types/{slug}`,
+Content types are schemas with a slug, a name, and fields. A field has a name, a type, and an
+optional `required` flag. Admins manage schemas with `PUT /content-types/{slug}`,
 `GET /content-types`, and `DELETE /content-types/{slug}`.
+
+| Type            | Entry value                                                                                        |
+| --------------- | -------------------------------------------------------------------------------------------------- |
+| `string`        | Text string.                                                                                       |
+| `boolean`       | `true` or `false`.                                                                                 |
+| `date`          | ISO calendar date string in `YYYY-MM-DD` form; impossible dates such as `2026-02-30` are rejected. |
+| `date-interval` | Object with `start` and `end` ISO dates (`YYYY-MM-DD`); `end` must not be before `start`.          |
+| `markdown`      | Multi-line Markdown string; newlines and formatting characters are preserved as written.           |
 
 Create a blog content type:
 
@@ -44,7 +52,8 @@ curl -sS -X PUT "$PROVISIONLESS_API_URL/content-types/blog" \
     "name": "Blog post",
     "fields": [
       { "name": "title", "type": "string", "required": true },
-      { "name": "body", "type": "string", "required": true },
+      { "name": "body", "type": "markdown", "required": true },
+      { "name": "publishedAt", "type": "date" },
       { "name": "published", "type": "boolean" }
     ]
   }'
@@ -69,11 +78,15 @@ curl -sS -X POST "$PROVISIONLESS_API_URL/content/blog" \
   -d '{
     "values": {
       "title": "Hello, world",
-      "body": "Our first post.",
+      "body": "# Hello, world\n\nOur first post.",
+      "publishedAt": "2026-12-21",
       "published": false
     }
   }'
 ```
+
+A `date-interval` value uses an object with `start` and `end` ISO dates, for example
+`{ "start": "2026-12-10", "end": "2026-12-20" }`; `end` must not be earlier than `start`.
 
 Invalid values are rejected with `400` and a list of field errors. Deleting a content type also
 deletes all of its entries.

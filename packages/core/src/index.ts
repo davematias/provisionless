@@ -20,6 +20,7 @@ export type {
   ContentType,
   ContentTypeInput,
   ContentValidationError,
+  DateIntervalValue,
 } from "./content/model.ts";
 export { ContentTypeRepository, createContentTypeRepository } from "./content/type-repository.ts";
 export type { ContentTypeRepositoryOptions } from "./content/type-repository.ts";

@@ -1,8 +1,9 @@
+import { CONTENT_FIELD_TYPES } from "@provisionless/core";
 import { z } from "zod";
 
 export const ContentFieldSchema = z.object({
   name: z.string(),
-  type: z.enum(["string", "boolean"]),
+  type: z.enum(CONTENT_FIELD_TYPES),
   required: z.boolean().optional(),
 });
 
@@ -14,10 +15,25 @@ export const ContentTypeSchema = z.object({
   updatedAt: z.string(),
 });
 
+export const ContentDateIntervalValueSchema = z
+  .object({
+    start: z.string().describe("Start date in YYYY-MM-DD format"),
+    end: z.string().describe("End date in YYYY-MM-DD format, on or after start"),
+  })
+  .describe("Value for a date-interval field");
+
+export const ContentEntryValueSchema = z
+  .union([z.string(), z.boolean(), ContentDateIntervalValueSchema])
+  .describe(
+    "A string (string or markdown), boolean, YYYY-MM-DD date string, or { start, end } date interval",
+  );
+
 export const ContentEntryValuesSchema = z
   .object({})
-  .catchall(z.any())
-  .describe("Field values keyed by field name; each value is a string or boolean");
+  .catchall(ContentEntryValueSchema)
+  .describe(
+    "Field values keyed by field name: strings for string/markdown/date, booleans, or { start, end } date intervals",
+  );
 
 export const ContentEntrySchema = z.object({
   type: z.string(),
