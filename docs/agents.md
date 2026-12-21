@@ -252,11 +252,16 @@ If the `blog` content type does not exist yet, an admin session can define it fi
   "name": "Blog post",
   "fields": [
     { "name": "title", "type": "string", "required": true },
-    { "name": "body", "type": "string", "required": true },
+    { "name": "body", "type": "markdown", "required": true },
+    { "name": "publishedAt", "type": "date" },
     { "name": "published", "type": "boolean" }
   ]
 }
 ```
+
+Supported field types are `string`, `boolean`, `date` (`YYYY-MM-DD` strings), `date-interval`
+(`{ "start", "end" }` ISO dates with `end` not before `start`), and `markdown` (multi-line Markdown
+strings).
 
 This uses `provisionless_put_content_type`. Ask the agent to list schemas first with
 `provisionless_list_content_types`, or to read the fields with `provisionless_get_content_type`
@@ -274,7 +279,8 @@ The agent calls `provisionless_create_content_entry` with arguments like:
   "slug": "blog",
   "values": {
     "title": "Shipping Provisionless",
-    "body": "Hello, world.",
+    "body": "# Shipping Provisionless\n\nHello, world.",
+    "publishedAt": "2026-12-21",
     "published": false
   }
 }
@@ -332,8 +338,9 @@ merging them. Deleting an entry uses `provisionless_delete_content_entry` and ca
   deleted. Use `provisionless_list_content_types` (admin) and `provisionless_list_content_entries`
   to find valid values.
 - **`HTTP 400 Invalid content type` or `Invalid content entry`.** The arguments do not match the
-  schema. Read the error body and check required fields, field types (`string` or `boolean`), and
-  unknown fields; updates must include all values you want kept.
+  schema. Read the error body and check required fields, field types (`string`, `boolean`, `date`
+  as `YYYY-MM-DD`, `date-interval` as `{ "start", "end" }` ISO dates with `end` not before `start`,
+  or `markdown` as a string), and unknown fields; updates must include all values you want kept.
 - **`Missing required argument` or an unknown tool error.** The agent omitted a required path
   parameter or called a tool that is not exposed. Ask it to inspect the tool list/schema and retry
   with the required fields. Sign-in, logout, and password-reset operations are intentionally absent.

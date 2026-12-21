@@ -10,12 +10,12 @@ import {
 } from "@aws-sdk/lib-dynamodb";
 
 import {
-  ContentEntryValidationError,
   validateContentEntryValues,
   type ContentEntry,
   type ContentEntryValues,
-  type ContentType,
-} from "./model.ts";
+} from "./content-entry.ts";
+import type { ContentType } from "./content-type.ts";
+import { ContentEntryValidationError } from "./errors.ts";
 
 export interface ContentEntryRepositoryOptions {
   tableName: string;

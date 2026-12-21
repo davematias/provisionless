@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { validateContentEntryValues, validateContentType, type ContentType } from "./model.ts";
+import { validateContentType } from "./content-type.ts";
 
 it("accepts a valid content type", () => {
   const errors = validateContentType({
@@ -58,41 +58,31 @@ it("rejects unsupported field types and non-boolean required values", () => {
   expect(errors.map((error) => error.field)).toEqual(["fields[0].type", "fields[1].required"]);
 });
 
-const contentType: ContentType = {
-  slug: "post",
-  name: "Post",
-  fields: [
-    { name: "title", type: "string", required: true },
-    { name: "published", type: "boolean", required: true },
-  ],
-  createdAt: "2026-01-01T00:00:00.000Z",
-  updatedAt: "2026-01-01T00:00:00.000Z",
-};
+it("accepts date, date-interval, and markdown field types", () => {
+  const errors = validateContentType({
+    slug: "event",
+    name: "Event",
+    fields: [
+      { name: "startsOn", type: "date", required: true },
+      { name: "window", type: "date-interval" },
+      { name: "notes", type: "markdown" },
+    ],
+  });
 
-it("accepts entry values that match the schema", () => {
-  expect(validateContentEntryValues(contentType, { title: "", published: false })).toEqual([]);
+  expect(errors).toEqual([]);
 });
 
-it("rejects missing required fields", () => {
-  const errors = validateContentEntryValues(contentType, { title: "Hello" });
-
-  expect(errors).toEqual([{ field: "published", message: "Field is required" }]);
-});
-
-it("rejects wrong value types", () => {
-  const errors = validateContentEntryValues(contentType, { title: 42, published: "yes" });
+it("lists every supported field type when rejecting an unsupported one", () => {
+  const errors = validateContentType({
+    slug: "post",
+    name: "Post",
+    fields: [{ name: "title", type: "number" as never }],
+  });
 
   expect(errors).toEqual([
-    { field: "title", message: "Expected a string" },
-    { field: "published", message: "Expected a boolean" },
-  ]);
-});
-
-it("rejects unknown fields and non-object values", () => {
-  expect(
-    validateContentEntryValues(contentType, { title: "Hi", published: true, extra: 1 }),
-  ).toEqual([{ field: "extra", message: "Unknown field" }]);
-  expect(validateContentEntryValues(contentType, null)).toEqual([
-    { field: "values", message: "Values must be an object" },
+    {
+      field: "fields[0].type",
+      message: 'Field type must be one of "string", "boolean", "date", "date-interval", "markdown"',
+    },
   ]);
 });

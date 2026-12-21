@@ -4,23 +4,19 @@ export {
   createContentEntryRepository,
 } from "./content/entry-repository.ts";
 export type { ContentEntryRepositoryOptions } from "./content/entry-repository.ts";
-export {
-  CONTENT_FIELD_TYPES,
-  ContentEntryValidationError,
-  ContentTypeValidationError,
-  validateContentEntryValues,
-  validateContentType,
-} from "./content/model.ts";
+export { CONTENT_FIELD_TYPES } from "./content/fields/index.ts";
+export type { ContentFieldType } from "./content/fields/index.ts";
+export { ContentEntryValidationError, ContentTypeValidationError } from "./content/errors.ts";
+export type { ContentValidationError } from "./content/errors.ts";
+export { validateContentType } from "./content/content-type.ts";
+export type { ContentField, ContentType, ContentTypeInput } from "./content/content-type.ts";
+export { validateContentEntryValues } from "./content/content-entry.ts";
 export type {
   ContentEntry,
   ContentEntryValue,
   ContentEntryValues,
-  ContentField,
-  ContentFieldType,
-  ContentType,
-  ContentTypeInput,
-  ContentValidationError,
-} from "./content/model.ts";
+} from "./content/content-entry.ts";
+export type { DateIntervalValue } from "./content/fields/date-interval.ts";
 export { ContentTypeRepository, createContentTypeRepository } from "./content/type-repository.ts";
 export type { ContentTypeRepositoryOptions } from "./content/type-repository.ts";
 export { createResetTokenRepository, ResetTokenRepository } from "./reset/tokens.ts";

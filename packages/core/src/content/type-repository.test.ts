@@ -2,7 +2,8 @@ import type { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import { DeleteCommand, GetCommand, PutCommand, ScanCommand } from "@aws-sdk/lib-dynamodb";
 import { expect, it } from "vitest";
 
-import { ContentTypeValidationError, type ContentType } from "./model.ts";
+import type { ContentType } from "./content-type.ts";
+import { ContentTypeValidationError } from "./errors.ts";
 import { ContentTypeRepository } from "./type-repository.ts";
 
 function createRepository(send: (command: unknown) => Promise<unknown>): ContentTypeRepository {

@@ -85,10 +85,14 @@ configuration, authentication, security, example workflows, and troubleshooting.
 `@provisionless/core` provides the content model used by the API:
 
 - **Content types** are identified by a slug and store a name plus fields. Each field has a name, a
-  type (`string` or `boolean`), and an optional `required` flag.
-- **Content entries** belong to a content type, have a UUID, and store values keyed by field name.
+  type (`string`, `boolean`, `date`, `date-interval`, or `markdown`), and an optional `required`
+  flag.
+- **Content entries** belong to a content type, have a UUID, and store values keyed by field name:
+  strings for `string`, `markdown`, and `date` (`YYYY-MM-DD`); booleans for `boolean`; and
+  `{ start, end }` ISO dates for `date-interval`.
 - `ContentTypeRepository` and `ContentEntryRepository` validate schemas and values before writing.
-  Entry validation rejects missing required fields, wrong value types, and unknown fields.
+  Entry validation rejects missing required fields, wrong value types (including invalid dates and
+  intervals whose end precedes the start), and unknown fields.
 - `provisionless deploy` provisions `<prefix>-content-types` and `<prefix>-content-entries` tables,
   keyed by `slug` and by `type` + `id` respectively; undeploy removes them unless data is kept.
 

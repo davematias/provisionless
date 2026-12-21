@@ -301,6 +301,43 @@ it("rejects entries that do not match the schema", async () => {
   expect(noValues.status).toBe(400);
 });
 
+it("stores date, date-interval, and markdown values in DynamoDB", async () => {
+  const cookie = await login("ada");
+  const slug = nextSlug();
+  const schemaResponse = await request(cookie, "PUT", `/content-types/${slug}`, {
+    name: "Event",
+    fields: [
+      { name: "startsOn", type: "date", required: true },
+      { name: "window", type: "date-interval", required: true },
+      { name: "notes", type: "markdown" },
+    ],
+  });
+  expect(schemaResponse.status).toBe(200);
+
+  const values = {
+    startsOn: "2026-12-21",
+    window: { start: "2026-12-10", end: "2026-12-20" },
+    notes: "# Notes\n\n- **Bold** item",
+  };
+  const created = await request(cookie, "POST", `/content/${slug}`, { values });
+  expect(created.status).toBe(201);
+  const createdBody = (await created.json()) as {
+    entry: { id: string; values: Record<string, unknown> };
+  };
+  expect(createdBody.entry.values).toEqual(values);
+
+  const invalid = await request(cookie, "POST", `/content/${slug}`, {
+    values: {
+      startsOn: "2026-02-30",
+      window: { start: "2026-12-20", end: "2026-12-10" },
+      notes: "ok",
+    },
+  });
+  expect(invalid.status).toBe(400);
+  const invalidBody = (await invalid.json()) as { errors: { field: string }[] };
+  expect(invalidBody.errors.map((error) => error.field)).toEqual(["startsOn", "window"]);
+});
+
 it("rejects unauthenticated content access and unknown types or entries", async () => {
   const cookie = await login("ada");
   const slug = nextSlug();

@@ -3,8 +3,9 @@ import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import dynalite, { type DynaliteServer } from "dynalite";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
+import type { ContentType } from "./content-type.ts";
 import { ContentEntryRepository } from "./entry-repository.ts";
-import { ContentEntryValidationError, type ContentType } from "./model.ts";
+import { ContentEntryValidationError } from "./errors.ts";
 import { ContentTypeRepository } from "./type-repository.ts";
 
 const TYPES_TABLE = "provisionless-content-types-integration";

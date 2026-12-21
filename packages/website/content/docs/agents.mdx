@@ -55,6 +55,9 @@ configuration is:
 The agent sees the tools as `provisionless_list_content_entries` and
 `provisionless_create_content_entry`, and the API's role checks still apply to every call.
 
+Schemas can use `string`, `boolean`, `date` (`YYYY-MM-DD`), `date-interval` (`{ "start", "end" }`
+ISO dates), and `markdown` fields; see the [Content API](/docs/content-api) for value shapes.
+
 For the full setup guide, including Claude Desktop, Cursor, and OpenAI Codex configuration,
 security guidance, and troubleshooting, see the
 [agent integration guide](https://github.com/davematias/provisionless/blob/main/docs/agents.md).
