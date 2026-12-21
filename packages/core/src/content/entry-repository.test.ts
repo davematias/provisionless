@@ -2,8 +2,10 @@ import type { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import { DeleteCommand, GetCommand, PutCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
 import { expect, it } from "vitest";
 
+import type { ContentEntry } from "./content-entry.ts";
+import type { ContentType } from "./content-type.ts";
 import { ContentEntryNotFoundError, ContentEntryRepository } from "./entry-repository.ts";
-import { ContentEntryValidationError, type ContentEntry, type ContentType } from "./model.ts";
+import { ContentEntryValidationError } from "./errors.ts";
 
 function createRepository(send: (command: unknown) => Promise<unknown>): ContentEntryRepository {
   const client = { send } as unknown as DynamoDBDocumentClient;

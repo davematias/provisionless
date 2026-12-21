@@ -7,12 +7,8 @@ import {
   ScanCommand,
 } from "@aws-sdk/lib-dynamodb";
 
-import {
-  ContentTypeValidationError,
-  validateContentType,
-  type ContentType,
-  type ContentTypeInput,
-} from "./model.ts";
+import { ContentTypeValidationError } from "./errors.ts";
+import { validateContentType, type ContentType, type ContentTypeInput } from "./content-type.ts";
 
 export interface ContentTypeRepositoryOptions {
   tableName: string;
