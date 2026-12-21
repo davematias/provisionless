@@ -9,8 +9,6 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-  Input,
-  Label,
 } from "@provisionless/design-system";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,23 +18,42 @@ import {
   ContentApiError,
   contentErrorMessage,
   createContentEntry,
+  getFieldModel,
   updateContentEntry,
   type ContentEntry,
+  type ContentEntryValue,
   type ContentEntryValues,
   type ContentFieldError,
   type ContentType,
 } from "../lib/content.ts";
+import { ENTRY_FIELD_COMPONENTS } from "./content-entry-fields/index.ts";
 
 function initialValues(
   contentType: ContentType,
   entry: ContentEntry | undefined,
 ): ContentEntryValues {
-  return Object.fromEntries(
-    contentType.fields.map((field) => [
-      field.name,
-      entry?.values[field.name] ?? (field.type === "boolean" ? false : ""),
-    ]),
-  );
+  const initial: ContentEntryValues = {};
+  for (const field of contentType.fields) {
+    initial[field.name] = getFieldModel(field.type).readValue(entry?.values[field.name]);
+  }
+  return initial;
+}
+
+function valuesForRequest(
+  contentType: ContentType,
+  values: ContentEntryValues,
+): ContentEntryValues {
+  const payload: ContentEntryValues = {};
+  for (const field of contentType.fields) {
+    const value = getFieldModel(field.type).toRequestValue(
+      values[field.name],
+      field.required ?? false,
+    );
+    if (value !== undefined) {
+      payload[field.name] = value;
+    }
+  }
+  return payload;
 }
 
 export default function ContentEntryForm({
@@ -52,7 +69,7 @@ export default function ContentEntryForm({
   const [fieldErrors, setFieldErrors] = useState<ContentFieldError[]>([]);
   const [pending, setPending] = useState(false);
 
-  function setValue(name: string, value: string | boolean) {
+  function setValue(name: string, value: ContentEntryValue) {
     setValues((current) => ({ ...current, [name]: value }));
   }
 
@@ -66,10 +83,11 @@ export default function ContentEntryForm({
     setError(undefined);
     setFieldErrors([]);
     try {
+      const payload = valuesForRequest(contentType, values);
       if (entry) {
-        await updateContentEntry(contentType.slug, entry.id, values);
+        await updateContentEntry(contentType.slug, entry.id, payload);
       } else {
-        await createContentEntry(contentType.slug, values);
+        await createContentEntry(contentType.slug, payload);
       }
       router.push(`/content/${encodeURIComponent(contentType.slug)}`);
       router.refresh();
@@ -93,37 +111,27 @@ export default function ContentEntryForm({
         <form onSubmit={onSubmit} className="space-y-4">
           {contentType.fields.map((field, index) => {
             const id = `entry-field-${index}`;
-            if (field.type === "boolean") {
-              return (
-                <div key={field.name} className="flex items-center gap-2">
-                  <input
-                    id={id}
-                    type="checkbox"
-                    className="size-4 rounded border-input"
-                    checked={values[field.name] === true}
-                    onChange={(event) => setValue(field.name, event.target.checked)}
-                  />
-                  <Label htmlFor={id}>
-                    {field.name}
-                    {field.required ? " (required)" : ""}
-                  </Label>
-                </div>
-              );
-            }
+            const fieldError = fieldErrors.find((candidate) => candidate.field === field.name);
+            const invalid = fieldError !== undefined;
+            const errorId = `${id}-error`;
+            const describedBy = invalid ? errorId : undefined;
+            const FieldComponent = ENTRY_FIELD_COMPONENTS[field.type];
 
-            const value = values[field.name];
             return (
               <div key={field.name} className="space-y-2">
-                <Label htmlFor={id}>
-                  {field.name}
-                  {field.required ? " *" : ""}
-                </Label>
-                <Input
+                <FieldComponent
+                  field={field}
                   id={id}
-                  value={typeof value === "string" ? value : ""}
-                  onChange={(event) => setValue(field.name, event.target.value)}
-                  required={field.required}
+                  value={values[field.name]}
+                  onChange={(next) => setValue(field.name, next)}
+                  invalid={invalid}
+                  describedBy={describedBy}
                 />
+                {fieldError ? (
+                  <p id={errorId} className="text-sm text-destructive">
+                    {fieldError.message}
+                  </p>
+                ) : null}
               </div>
             );
           })}

@@ -1,9 +1,9 @@
 import { request } from "./client.ts";
 import { ContentApiError } from "./errors.ts";
+import type { ContentEntryValues } from "./fields/types.ts";
 
-export type ContentEntryValue = string | boolean;
-
-export type ContentEntryValues = Record<string, ContentEntryValue>;
+export type { ContentEntryValue, ContentEntryValues } from "./fields/types.ts";
+export type { DateIntervalValue } from "./fields/date-interval.ts";
 
 export interface ContentEntry {
   type: string;

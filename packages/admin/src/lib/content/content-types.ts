@@ -1,13 +1,8 @@
 import { request } from "./client.ts";
 import { ContentApiError } from "./errors.ts";
+import type { ContentField } from "./fields/index.ts";
 
-export type ContentFieldType = "string" | "boolean";
-
-export interface ContentField {
-  name: string;
-  type: ContentFieldType;
-  required?: boolean;
-}
+export type { ContentField, ContentFieldType } from "./fields/index.ts";
 
 export interface ContentType {
   slug: string;

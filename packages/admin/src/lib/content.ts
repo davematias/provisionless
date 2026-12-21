@@ -12,4 +12,6 @@ export type {
   ContentEntry,
   ContentEntryValue,
   ContentEntryValues,
+  DateIntervalValue,
 } from "./content/content-entries.ts";
+export { getFieldModel, isDateIntervalValue } from "./content/fields/index.ts";
