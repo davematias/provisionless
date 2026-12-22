@@ -56,6 +56,19 @@ sending email. It posts the username to `${NEXT_PUBLIC_API_URL}/auth/reset/link`
 returned URL with a copy button. Use it when SES is not configured or a user cannot receive mail;
 share the link over a trusted channel. The link expires after one hour and works once.
 
+## User management
+
+`/users` (available to administrators in the sidebar) manages accounts through the user API:
+
+- lists users from `GET /users` with name, username, email, role, and enabled status;
+- creates a user with `POST /users` (username, initial password, email, name, administrator and
+  enabled flags), showing validation and duplicate-username errors;
+- edits a user's first name, last name, and email with `PATCH /users/:username`;
+- enables/disables users and grants/removes administrator access with `PATCH /users/:username`.
+
+To avoid locking yourself out, the current administrator cannot disable their own account or remove
+their own administrator access from this page. Non-administrators only see a permission message.
+
 ## Route protection
 
 Admin pages require a session. Because the admin and API are served from different sites and the

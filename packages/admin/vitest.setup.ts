@@ -28,6 +28,20 @@ Object.defineProperty(globalThis, "localStorage", {
   writable: true,
 });
 
+if (typeof globalThis.ResizeObserver === "undefined") {
+  // Radix primitives such as Checkbox measure their trigger with ResizeObserver, which jsdom lacks.
+  class ResizeObserverMock {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  Object.defineProperty(globalThis, "ResizeObserver", {
+    value: ResizeObserverMock,
+    configurable: true,
+    writable: true,
+  });
+}
+
 if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
