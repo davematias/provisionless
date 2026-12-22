@@ -34,6 +34,10 @@ const FEATURES = [
     title: "Typed content models",
     description: "Define content types and validate entries against their schema.",
   },
+  {
+    title: "Typed API client",
+    description: "Call the API from TypeScript with generated types and session-cookie support.",
+  },
 ] as const;
 
 export default function HomePage() {
