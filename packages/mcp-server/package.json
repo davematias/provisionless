@@ -33,12 +33,12 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2"
+    "@modelcontextprotocol/sdk": "1.32.3"
   },
   "devDependencies": {
-    "@hono/node-server": "2.1.6",
+    "@hono/node-server": "2.1.13",
     "@provisionless/api": "*",
     "@provisionless/core": "*",
-    "@types/node": "26.6.1"
+    "@types/node": "26.6.12"
   }
 }
