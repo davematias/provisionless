@@ -20,8 +20,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import DeleteContentEntryDialog from "../../../../components/delete-content-entry-dialog.tsx";
 import {
   contentErrorMessage,
+  entrySummary,
   getContentType,
   listContentEntries,
   type ContentEntry,
@@ -33,6 +35,8 @@ export default function ContentEntriesPage() {
   const [contentType, setContentType] = useState<ContentType | null | undefined>();
   const [entries, setEntries] = useState<ContentEntry[]>([]);
   const [error, setError] = useState<string | undefined>();
+  const [notice, setNotice] = useState<string | undefined>();
+  const [deleting, setDeleting] = useState<ContentEntry | undefined>();
 
   useEffect(() => {
     let active = true;
@@ -69,7 +73,7 @@ export default function ContentEntriesPage() {
           <AlertDescription>{error ?? "Content type not found."}</AlertDescription>
         </Alert>
         <Button asChild variant="outline">
-          <Link href="/content-types">Back to content</Link>
+          <Link href="/content-types">Back to content types</Link>
         </Button>
       </div>
     );
@@ -79,7 +83,7 @@ export default function ContentEntriesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{contentType.name}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{contentType.name} entries</h1>
           <p className="text-sm text-muted-foreground">
             Entries stored for the {contentType.slug} content type.
           </p>
@@ -88,6 +92,12 @@ export default function ContentEntriesPage() {
           <Link href={`/content/${encodeURIComponent(slug)}/new`}>New entry</Link>
         </Button>
       </div>
+
+      {notice ? (
+        <Alert>
+          <AlertDescription>{notice}</AlertDescription>
+        </Alert>
+      ) : null}
 
       <Card>
         <CardHeader>
@@ -101,38 +111,68 @@ export default function ContentEntriesPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>ID</TableHead>
-                  <TableHead>Values</TableHead>
+                  <TableHead>Entry</TableHead>
+                  <TableHead>Updated</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {entries.map((entry) => (
-                  <TableRow key={entry.id}>
-                    <TableCell className="font-mono text-xs text-muted-foreground">
-                      {entry.id}
-                    </TableCell>
-                    <TableCell>
-                      <code className="block max-w-md break-all whitespace-pre-wrap text-xs">
-                        {JSON.stringify(entry.values)}
-                      </code>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button asChild variant="outline" size="sm">
-                        <Link
-                          href={`/content/${encodeURIComponent(slug)}/${encodeURIComponent(entry.id)}`}
-                        >
-                          Edit
-                        </Link>
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {entries.map((entry) => {
+                  const summary = entrySummary(entry, contentType);
+                  return (
+                    <TableRow key={entry.id}>
+                      <TableCell className="font-medium">{summary}</TableCell>
+                      <TableCell className="text-muted-foreground">
+                        <time dateTime={entry.updatedAt}>{entry.updatedAt.slice(0, 10)}</time>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex justify-end gap-2">
+                          <Button asChild variant="outline" size="sm">
+                            <Link
+                              href={`/content/${encodeURIComponent(slug)}/${encodeURIComponent(entry.id)}`}
+                            >
+                              Edit
+                            </Link>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="text-destructive hover:text-destructive"
+                            aria-label={`Delete entry ${summary}`}
+                            onClick={() => {
+                              setNotice(undefined);
+                              setDeleting(entry);
+                            }}
+                          >
+                            Delete
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           )}
         </CardContent>
       </Card>
+
+      {deleting ? (
+        <DeleteContentEntryDialog
+          key={deleting.id}
+          slug={slug}
+          entry={deleting}
+          label={entrySummary(deleting, contentType)}
+          onClose={() => setDeleting(undefined)}
+          onDeleted={() => {
+            const summary = entrySummary(deleting, contentType);
+            setEntries((current) => current.filter((entry) => entry.id !== deleting.id));
+            setDeleting(undefined);
+            setNotice(`Deleted entry "${summary}".`);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

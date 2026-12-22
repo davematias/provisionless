@@ -28,7 +28,8 @@ it("renders a sidebar navigation area and the main content", () => {
 
   expect(screen.getByRole("navigation", { name: "Admin" })).toBeDefined();
   expect(screen.getByRole("link", { name: "Dashboard" })).toBeDefined();
-  expect(screen.getByRole("link", { name: "Content" })).toBeDefined();
+  expect(screen.getByRole("link", { name: "Content types" })).toBeDefined();
+  expect(screen.getByRole("link", { name: "Entries" })).toBeDefined();
   expect(screen.getByRole("link", { name: "Users" })).toBeDefined();
   expect(screen.getByRole("link", { name: "Reset links" })).toBeDefined();
   expect(screen.getByRole("main").textContent).toContain("page body");

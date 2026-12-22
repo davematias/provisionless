@@ -70,6 +70,12 @@ it("loads an existing content type and saves updates", async () => {
   expect(slug.disabled).toBe(true);
   expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Post");
   expect((screen.getAllByLabelText("Field name")[0] as HTMLInputElement).value).toBe("title");
+  expect(screen.getByRole("link", { name: "View entries" }).getAttribute("href")).toBe(
+    "/content/post",
+  );
+  expect(screen.getByRole("link", { name: "New entry" }).getAttribute("href")).toBe(
+    "/content/post/new",
+  );
 
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Blog post" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -92,6 +98,9 @@ it("shows a read-only message instead of the editor when the content type has en
   await screen.findByText(/has 1 entry and cannot be edited while entries exist/);
   expect(screen.getByRole("link", { name: "View entries" }).getAttribute("href")).toBe(
     "/content/post",
+  );
+  expect(screen.getByRole("link", { name: "New entry" }).getAttribute("href")).toBe(
+    "/content/post/new",
   );
   expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   expect(screen.queryByLabelText("Name")).toBeNull();

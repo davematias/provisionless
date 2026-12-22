@@ -7,7 +7,8 @@ import {
 } from "@provisionless/design-system";
 import Link from "next/link";
 
-import { entryLabel, type DashboardEntry } from "../../lib/dashboard.ts";
+import { entrySummary } from "../../lib/content.ts";
+import type { DashboardEntry } from "../../lib/dashboard.ts";
 
 export default function RecentEntries({ entries }: { entries: DashboardEntry[] }) {
   return (
@@ -33,7 +34,7 @@ export default function RecentEntries({ entries }: { entries: DashboardEntry[] }
                     href={`/content/${encodeURIComponent(contentType.slug)}/${encodeURIComponent(entry.id)}`}
                     className="block truncate font-medium hover:underline"
                   >
-                    {entryLabel(entry)}
+                    {entrySummary(entry, contentType)}
                   </Link>
                   <p className="text-sm text-muted-foreground">{contentType.name}</p>
                 </div>

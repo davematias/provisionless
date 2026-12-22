@@ -2,12 +2,14 @@
 
 import { Alert, AlertDescription, Button } from "@provisionless/design-system";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import ContentEntryForm from "../../../../../components/content-entry-form.tsx";
+import DeleteContentEntryDialog from "../../../../../components/delete-content-entry-dialog.tsx";
 import {
   contentErrorMessage,
+  entrySummary,
   getContentEntry,
   getContentType,
   type ContentEntry,
@@ -16,9 +18,11 @@ import {
 
 export default function EditContentEntryPage() {
   const { slug, id } = useParams<{ slug: string; id: string }>();
+  const router = useRouter();
   const [contentType, setContentType] = useState<ContentType | null | undefined>();
   const [entry, setEntry] = useState<ContentEntry | null | undefined>();
   const [error, setError] = useState<string | undefined>();
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -62,5 +66,27 @@ export default function EditContentEntryPage() {
     );
   }
 
-  return <ContentEntryForm contentType={contentType} entry={entry} />;
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-end">
+        <Button type="button" variant="destructive" onClick={() => setDeleting(true)}>
+          Delete entry
+        </Button>
+      </div>
+      <ContentEntryForm contentType={contentType} entry={entry} />
+      {deleting ? (
+        <DeleteContentEntryDialog
+          slug={slug}
+          entry={entry}
+          label={entrySummary(entry, contentType)}
+          onClose={() => setDeleting(false)}
+          onDeleted={() => {
+            setDeleting(false);
+            router.push(`/content/${encodeURIComponent(slug)}`);
+            router.refresh();
+          }}
+        />
+      ) : null}
+    </div>
+  );
 }

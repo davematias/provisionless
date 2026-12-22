@@ -92,21 +92,25 @@ to the entry form, and with none it prompts to create a content type first.
 
 ## Content management
 
-The sidebar's **Content** link opens `/content-types`, which lists the schemas defined through the
-content API (`GET /content-types`).
+The sidebar separates **Content types** (`/content-types`), which manages the schemas defined
+through the content API, from **Entries** (`/content`), which lists the content types and links to
+their entries and new-entry forms.
 
+- `/content-types` lists each schema with prominent **New entry** and **View entries** actions,
+  plus **Edit** and a **Delete** action with a confirmation dialog warning that the content type and
+  all of its entries will be permanently deleted (`DELETE /content-types/:slug`).
 - `/content-types/new` and `/content-types/:slug/edit` use a dynamic field editor: add or remove
-  fields, choose `string` or `boolean`, mark fields required, and save the schema with `PUT
-/content-types/:slug`.
-- `/content-types` also offers a **Delete** action with a confirmation dialog warning that the
-  content type and all of its entries will be permanently deleted (`DELETE /content-types/:slug`).
+  fields, choose the field type, mark fields required, and save the schema with `PUT
+/content-types/:slug`. The edit page header also links to the type's entries and new-entry form.
 - A content type that already has entries opens in a read-only state instead of the field editor;
   the API rejects schema changes to an in-use type with `409 Conflict` until its entries or the
   content type are deleted.
-- `/content/:slug` lists entries for a type in a table and links to the new/edit entry forms.
-- `/content/:slug/new` and `/content/:slug/:id` render a form from the schema: a text input for
-  string fields and a checkbox for booleans. Saves call `POST /content/:slug` or `PUT
-/content/:slug/:id`.
+- `/content/:slug` lists entries for a type with a readable summary derived from text field values
+  (falling back to the entry ID), the updated date, and **Edit** / **Delete** actions. Deleting asks
+  for confirmation; deleting the last entry returns to the empty state.
+- `/content/:slug/new` and `/content/:slug/:id` render a form from the schema. Saves call
+  `POST /content/:slug` or `PUT /content/:slug/:id`; the edit page also offers **Delete entry** with
+  confirmation and returns to the entry list after deletion.
 
 API validation errors are shown in the forms with their field names.
 

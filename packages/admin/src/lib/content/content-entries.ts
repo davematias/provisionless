@@ -1,4 +1,5 @@
 import { request } from "./client.ts";
+import type { ContentType } from "./content-types.ts";
 import { ContentApiError } from "./errors.ts";
 import type { ContentEntryValues } from "./fields/types.ts";
 
@@ -11,6 +12,31 @@ export interface ContentEntry {
   values: ContentEntryValues;
   createdAt: string;
   updatedAt: string;
+}
+
+/**
+ * Returns a readable summary derived from an entry's text values, preferring fields in schema
+ * order and falling back to the entry id when the entry has no text value.
+ */
+export function entrySummary(
+  entry: ContentEntry,
+  contentType?: Pick<ContentType, "fields">,
+): string {
+  const fieldNames = contentType
+    ? contentType.fields.map((field) => field.name)
+    : Object.keys(entry.values);
+  for (const name of fieldNames) {
+    const value = entry.values[name];
+    if (typeof value === "string" && value.trim() !== "") {
+      return value.trim();
+    }
+  }
+  for (const value of Object.values(entry.values)) {
+    if (typeof value === "string" && value.trim() !== "") {
+      return value.trim();
+    }
+  }
+  return entry.id;
 }
 
 /** Lists entries stored for a content type. */
@@ -57,4 +83,11 @@ export async function updateContentEntry(
     { method: "PUT", body: JSON.stringify({ values }) },
   );
   return body.entry;
+}
+
+/** Deletes an entry from a content type. */
+export async function deleteContentEntry(slug: string, id: string): Promise<void> {
+  await request(`/content/${encodeURIComponent(slug)}/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
 }

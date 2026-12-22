@@ -48,9 +48,9 @@ export default function ContentTypesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Content</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Content types</h1>
           <p className="text-sm text-muted-foreground">
-            Define content types and manage the entries stored in them.
+            Define content types and manage their schemas.
           </p>
         </div>
         <Button asChild>
@@ -96,17 +96,28 @@ export default function ContentTypesPage() {
                     <TableCell className="text-muted-foreground">{contentType.slug}</TableCell>
                     <TableCell>{contentType.fields.length}</TableCell>
                     <TableCell>
-                      <div className="flex justify-end gap-2">
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <Button asChild size="sm">
+                          <Link
+                            href={`/content/${encodeURIComponent(contentType.slug)}/new`}
+                            aria-label={`New entry for ${contentType.name}`}
+                          >
+                            New entry
+                          </Link>
+                        </Button>
                         <Button asChild variant="outline" size="sm">
+                          <Link
+                            href={`/content/${encodeURIComponent(contentType.slug)}`}
+                            aria-label={`View entries for ${contentType.name}`}
+                          >
+                            View entries
+                          </Link>
+                        </Button>
+                        <Button asChild variant="ghost" size="sm">
                           <Link
                             href={`/content-types/${encodeURIComponent(contentType.slug)}/edit`}
                           >
                             Edit
-                          </Link>
-                        </Button>
-                        <Button asChild variant="ghost" size="sm">
-                          <Link href={`/content/${encodeURIComponent(contentType.slug)}`}>
-                            Entries
                           </Link>
                         </Button>
                         <Button
