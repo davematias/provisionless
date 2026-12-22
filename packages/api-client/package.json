@@ -1,6 +1,6 @@
 {
   "name": "@provisionless/api-client",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "TypeScript fetch client for the Provisionless API, generated from the OpenAPI document.",
   "license": "AGPL-3.0",
   "type": "module",
