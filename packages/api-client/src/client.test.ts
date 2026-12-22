@@ -12,6 +12,7 @@ function jsonResponse(body: unknown, init: ResponseInit = {}): Response {
 
 it("rejects an empty base URL", () => {
   expect(() => createApiClient({ baseUrl: "   " })).toThrow(/non-empty baseUrl/);
+  expect(() => createApiClient({ baseUrl: "///" })).toThrow(/non-empty baseUrl/);
 });
 
 it("uses the configured base URL, credentials, and headers for generated requests", async () => {

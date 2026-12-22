@@ -56,8 +56,15 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   if (!baseUrl) {
     throw new Error("createApiClient requires a non-empty baseUrl.");
   }
+  let basePath = baseUrl;
+  while (basePath.endsWith("/")) {
+    basePath = basePath.slice(0, -1);
+  }
+  if (!basePath) {
+    throw new Error("createApiClient requires a non-empty baseUrl.");
+  }
   const configuration = new Configuration({
-    basePath: baseUrl.replace(/\/+$/u, ""),
+    basePath,
     credentials: options.credentials ?? "include",
     fetchApi: options.fetchApi,
     headers: options.headers,
