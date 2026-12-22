@@ -41,4 +41,5 @@ it("renders the feature cards", () => {
   expect(screen.getByText("Serverless by default")).toBeDefined();
   expect(screen.getByText("Headless content API")).toBeDefined();
   expect(screen.getByText("Typed content models")).toBeDefined();
+  expect(screen.getByText("Typed API client")).toBeDefined();
 });

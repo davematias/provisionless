@@ -14,7 +14,9 @@ orchestrated with Turborepo and written in TypeScript.
 ├── packages/
 │   ├── admin/            # @provisionless/admin — admin website
 │   ├── api/              # @provisionless/api — content/backend API service
-│   └── cli/              # @provisionless/cli — deploy CLI (single deploy entry point)
+│   ├── api-client/       # @provisionless/api-client — typed TypeScript API client
+│   ├── cli/              # @provisionless/cli — deploy CLI (single deploy entry point)
+│   └── website/          # @provisionless/website — marketing website and documentation
 ├── .oxfmtrc.json         # format config (repo-wide, Oxc)
 ├── .oxlintrc.json        # lint config (repo-wide, Oxc)
 ├── tsconfig.base.json    # shared TypeScript config, inherited by every package
@@ -59,6 +61,26 @@ package `tsconfig.json` extends the root `tsconfig.base.json`.
   in-process `dynalite` DynamoDB emulator) so they need no external credentials.
 - Run integration tests across all packages: `npm run test:integration`. They are not part of
   `npm run check`; CI runs them in a separate job.
+
+## Documentation and the marketing website
+
+The public marketing website and documentation live in `packages/website`. Docs pages are MDX files
+in `packages/website/content/docs`, with navigation configured in `packages/website/content/docs/meta.json`.
+
+When a change affects public product behaviour, installation, configuration, CLI commands, API
+shapes, published packages, or integrations, update the relevant website documentation and, where
+appropriate, the landing page copy in the same change. Examples include:
+
+- new or changed API endpoints, request/response shapes, or authentication flows;
+- new, changed, or newly published packages such as the CLI, MCP server, or TypeScript API client;
+- changes to CLI commands, flags, environment variables, or deployment requirements;
+- changes to the content model, supported field types, or validation rules.
+
+Keep the website docs consistent with package READMEs and the guides in `docs/`. Run the website
+checks after editing MDX or site code: `npm test --workspace=@provisionless/website`,
+`npm run typecheck --workspace=@provisionless/website`,
+`npm run lint --workspace=@provisionless/website`, and
+`npm run build --workspace=@provisionless/website`.
 
 ## Quality gates
 

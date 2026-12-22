@@ -1,0 +1,177 @@
+---
+title: TypeScript API client
+description: Install and use the typed TypeScript client for the Provisionless API.
+---
+
+The [`@provisionless/api-client`](https://www.npmjs.com/package/@provisionless/api-client) package
+is a typed `fetch` client for the Provisionless API. It provides typed paths, request bodies, and
+responses, plus session-cookie authentication for browser and Node.js applications.
+
+## Install
+
+```bash
+npm install @provisionless/api-client
+```
+
+The package requires Node.js 22 or newer when used in Node. In browsers it uses the native `fetch`
+API.
+
+## How it works
+
+- Types are generated from the API's OpenAPI document at package build time with
+  `openapi-typescript`. Every path, query and path parameter, request body, and response is typed.
+- The runtime client is built on [`openapi-fetch`](https://openapi-ts.dev/openapi-fetch/), a small
+  typed wrapper around native `fetch`.
+- `createApiClient` binds the client to your API URL, trims trailing slashes, and defaults
+  `credentials` to `"include"` so browsers send the `provisionless_session` cookie on cross-origin
+  requests.
+- Requests use `openapi-fetch` methods (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`) and return
+  `{ data, error, response }`. Non-2xx responses resolve with `error` set instead of throwing.
+
+## Quick start
+
+```ts
+import { createApiClient } from "@provisionless/api-client";
+
+const client = createApiClient({ baseUrl: "https://api.example.com" });
+
+const health = await client.GET("/health");
+
+const login = await client.POST("/auth/login", {
+  body: { username: "you@example.com", password: "your-password" },
+});
+if (login.error) {
+  throw new Error(login.error.error);
+}
+
+const me = await client.GET("/auth/me");
+console.log(me.data?.user.username);
+```
+
+In a browser, `POST /auth/login` sets the `httpOnly` session cookie and later calls include it
+automatically. The cookie is a signed JWT valid for seven days.
+
+## Examples
+
+### List and read content entries
+
+```ts
+const list = await client.GET("/content/{slug}", {
+  params: { path: { slug: "blog" } },
+});
+if (list.error) {
+  throw new Error(list.error.error);
+}
+
+for (const entry of list.data.entries) {
+  console.log(entry.id, entry.values);
+}
+
+const entry = await client.GET("/content/{slug}/{id}", {
+  params: { path: { slug: "blog", id: list.data.entries[0].id } },
+});
+```
+
+### Create a content entry
+
+Entry values are typed from the content model: strings for `string`, `markdown`, and `date` fields,
+booleans for `boolean` fields, and `{ start, end }` objects for `date-interval` fields.
+
+```ts
+const created = await client.POST("/content/{slug}", {
+  params: { path: { slug: "blog" } },
+  body: {
+    values: {
+      title: "Hello, world",
+      body: "# Hello, world\n\nOur first post.",
+      publishedAt: "2026-12-21",
+      published: false,
+    },
+  },
+});
+if (created.error) {
+  throw new Error(created.error.error);
+}
+console.log(created.data.entry.id);
+```
+
+Update or delete an entry by path:
+
+```ts
+await client.PUT("/content/{slug}/{id}", {
+  params: { path: { slug: "blog", id: created.data.entry.id } },
+  body: {
+    values: {
+      title: "Updated title",
+      body: "# Updated\n\nNow published.",
+      publishedAt: "2026-12-21",
+      published: true,
+    },
+  },
+});
+
+await client.DELETE("/content/{slug}/{id}", {
+  params: { path: { slug: "blog", id: created.data.entry.id } },
+});
+```
+
+### Manage content types
+
+Managing content types requires an admin user:
+
+```ts
+const saved = await client.PUT("/content-types/{slug}", {
+  params: { path: { slug: "blog" } },
+  body: {
+    name: "Blog post",
+    fields: [
+      { name: "title", type: "string", required: true },
+      { name: "body", type: "markdown", required: true },
+      { name: "publishedAt", type: "date" },
+      { name: "published", type: "boolean" },
+    ],
+  },
+});
+```
+
+The generated types are exported for use in your own helpers:
+
+```ts
+import type { components, operations, paths } from "@provisionless/api-client";
+
+type LoginBody = operations["login"]["requestBody"]["content"]["application/json"];
+```
+
+### Authenticate in Node.js
+
+Node's `fetch` does not store cookies. Sign in, then either pass the session cookie on every request:
+
+```ts
+const client = createApiClient({
+  baseUrl: process.env.PROVISIONLESS_API_URL,
+  headers: {
+    cookie: `provisionless_session=${process.env.PROVISIONLESS_SESSION_TOKEN}`,
+  },
+});
+```
+
+or provide a custom `fetch` function that captures the `set-cookie` header from the login response
+and adds a `cookie` header to later requests. Treat the session cookie like a password.
+
+### Handle errors
+
+Every call resolves to `{ data, error, response }`, where `response` is the raw `Response`:
+
+```ts
+const result = await client.GET("/auth/me");
+
+if (result.error) {
+  console.error(result.response.status, result.error);
+} else {
+  console.log(result.data.user.username);
+}
+```
+
+The [Content API](/docs/content-api) guide covers every endpoint, field type, and response shape,
+and the [package README](https://github.com/davematias/provisionless/tree/main/packages/api-client)
+documents all client options and release details.
