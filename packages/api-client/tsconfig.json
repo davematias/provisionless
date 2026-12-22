@@ -4,9 +4,7 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["node"],
     "rootDir": "src",
-    "outDir": "dist",
-    // The generated typescript-fetch runtime declares FetchError.cause without `override`.
-    "noImplicitOverride": false
+    "outDir": "dist"
   },
   "include": ["src"],
   "exclude": ["**/*.test.ts"]

@@ -11,7 +11,7 @@ import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
-import { ResponseError, createApiClient, type ApiClient, type FetchAPI } from "./index.ts";
+import { createApiClient, type ApiClient } from "./index.ts";
 
 const PASSWORD = "correct horse battery staple";
 const JWT_SECRET = "api-client-integration-secret";
@@ -101,12 +101,12 @@ let baseUrl: string;
 let client: ApiClient;
 let sessionCookie = "";
 
-const fetchApi: FetchAPI = async (input, init) => {
-  const headers = new Headers(init?.headers);
+const fetchApi = async (request: Request): Promise<Response> => {
+  const headers = new Headers(request.headers);
   if (sessionCookie) {
     headers.set("cookie", sessionCookie);
   }
-  const response = await fetch(input, { ...init, headers });
+  const response = await fetch(request, { headers });
   const setCookie = response.headers.get("set-cookie");
   if (setCookie) {
     const pair = setCookie.split(";", 1)[0] ?? "";
@@ -152,7 +152,7 @@ beforeAll(async () => {
   await once(apiServer, "listening");
   const address = apiServer.address() as AddressInfo;
   baseUrl = `http://127.0.0.1:${address.port}`;
-  client = createApiClient({ baseUrl, fetchApi });
+  client = createApiClient({ baseUrl, fetch: fetchApi });
 });
 
 afterAll(async () => {
@@ -161,29 +161,33 @@ afterAll(async () => {
   });
 });
 
-it("calls the public health endpoint through the generated client", async () => {
-  await expect(client.health.getHealth()).resolves.toEqual({ status: "ok" });
+it("calls the public health endpoint through the typed client", async () => {
+  const result = await client.GET("/health");
+  expect(result.error).toBeUndefined();
+  expect(result.data).toEqual({ status: "ok" });
 });
 
-it("rejects unauthenticated calls with a ResponseError", async () => {
-  const error = await client.auth.getCurrentUser().catch((caught: unknown) => caught);
-  expect(error).toBeInstanceOf(ResponseError);
-  expect((error as ResponseError).response.status).toBe(401);
+it("returns the API error for unauthenticated calls", async () => {
+  const result = await client.GET("/auth/me");
+  expect(result.data).toBeUndefined();
+  expect(result.response.status).toBe(401);
+  expect(result.error).toEqual({ error: "Unauthorized" });
 });
 
 it("signs in and runs a content type and entry workflow with the session cookie", async () => {
-  const loggedIn = await client.auth.login({
-    loginRequest: { username: "admin", password: PASSWORD },
+  const loggedIn = await client.POST("/auth/login", {
+    body: { username: "admin", password: PASSWORD },
   });
-  expect(loggedIn.user.username).toBe("admin");
+  expect(loggedIn.error).toBeUndefined();
+  expect(loggedIn.data?.user.username).toBe("admin");
   expect(sessionCookie).toMatch(/^provisionless_session=.+/);
 
-  const me = await client.auth.getCurrentUser();
-  expect(me.user).toMatchObject({ username: "admin", isAdmin: true });
+  const me = await client.GET("/auth/me");
+  expect(me.data?.user).toMatchObject({ username: "admin", isAdmin: true });
 
-  const savedType = await client.contentTypes.putContentType({
-    slug: "article",
-    putContentTypeRequest: {
+  const savedType = await client.PUT("/content-types/{slug}", {
+    params: { path: { slug: "article" } },
+    body: {
       name: "Article",
       fields: [
         { name: "title", type: "string", required: true },
@@ -191,62 +195,80 @@ it("signs in and runs a content type and entry workflow with the session cookie"
       ],
     },
   });
-  expect(savedType.contentType).toMatchObject({ slug: "article", name: "Article" });
+  expect(savedType.error).toBeUndefined();
+  expect(savedType.data?.contentType).toMatchObject({ slug: "article", name: "Article" });
 
-  const fetchedType = await client.contentTypes.getContentType({ slug: "article" });
-  expect(fetchedType.contentType.fields).toEqual([
+  const fetchedType = await client.GET("/content-types/{slug}", {
+    params: { path: { slug: "article" } },
+  });
+  expect(fetchedType.data?.contentType.fields).toEqual([
     { name: "title", type: "string", required: true },
     { name: "published", type: "boolean" },
   ]);
-  const listedTypes = await client.contentTypes.listContentTypes();
-  expect(listedTypes.contentTypes.map((entry) => entry.slug)).toEqual(["article"]);
+  const listedTypes = await client.GET("/content-types");
+  expect(listedTypes.data?.contentTypes.map((entry) => entry.slug)).toEqual(["article"]);
 
-  const created = await client.content.createContentEntry({
-    slug: "article",
-    createContentEntryRequest: { values: { title: "Hello", published: true } },
+  const created = await client.POST("/content/{slug}", {
+    params: { path: { slug: "article" } },
+    body: { values: { title: "Hello", published: true } },
   });
-  expect(created.entry).toMatchObject({
+  expect(created.error).toBeUndefined();
+  expect(created.data?.entry).toMatchObject({
     type: "article",
     values: { title: "Hello", published: true },
   });
-  const entryId = created.entry.id;
+  const entryId = created.data?.entry.id;
+  if (!entryId) {
+    throw new Error("Expected the created entry to have an id.");
+  }
 
-  const fetchedEntry = await client.content.getContentEntry({ slug: "article", id: entryId });
-  expect(fetchedEntry.entry.id).toBe(entryId);
-
-  const updated = await client.content.updateContentEntry({
-    slug: "article",
-    id: entryId,
-    createContentEntryRequest: { values: { title: "Updated", published: false } },
+  const fetchedEntry = await client.GET("/content/{slug}/{id}", {
+    params: { path: { slug: "article", id: entryId } },
   });
-  expect(updated.entry.values).toEqual({ title: "Updated", published: false });
+  expect(fetchedEntry.data?.entry.id).toBe(entryId);
 
-  const listedEntries = await client.content.listContentEntries({ slug: "article" });
-  expect(listedEntries.entries).toHaveLength(1);
-  expect(listedEntries.entries[0]).toMatchObject({
+  const updated = await client.PUT("/content/{slug}/{id}", {
+    params: { path: { slug: "article", id: entryId } },
+    body: { values: { title: "Updated", published: false } },
+  });
+  expect(updated.data?.entry.values).toEqual({ title: "Updated", published: false });
+
+  const listedEntries = await client.GET("/content/{slug}", {
+    params: { path: { slug: "article" } },
+  });
+  expect(listedEntries.data?.entries).toHaveLength(1);
+  expect(listedEntries.data?.entries[0]).toMatchObject({
     id: entryId,
     values: { title: "Updated", published: false },
   });
 
-  await expect(
-    client.content.deleteContentEntry({ slug: "article", id: entryId }),
-  ).resolves.toEqual({ ok: true });
-  const missingEntry = await client.content
-    .getContentEntry({ slug: "article", id: entryId })
-    .catch((caught: unknown) => caught);
-  expect(missingEntry).toBeInstanceOf(ResponseError);
-  expect((missingEntry as ResponseError).response.status).toBe(404);
-
-  await expect(client.contentTypes.deleteContentType({ slug: "article" })).resolves.toEqual({
-    ok: true,
+  const deletedEntry = await client.DELETE("/content/{slug}/{id}", {
+    params: { path: { slug: "article", id: entryId } },
   });
-  const listedAfterDelete = await client.contentTypes.listContentTypes();
-  expect(listedAfterDelete.contentTypes).toEqual([]);
+  expect(deletedEntry.error).toBeUndefined();
+  expect(deletedEntry.data).toEqual({ ok: true });
+
+  const missingEntry = await client.GET("/content/{slug}/{id}", {
+    params: { path: { slug: "article", id: entryId } },
+  });
+  expect(missingEntry.data).toBeUndefined();
+  expect(missingEntry.response.status).toBe(404);
+  expect(missingEntry.error).toEqual({ error: "Content entry not found" });
+
+  const deletedType = await client.DELETE("/content-types/{slug}", {
+    params: { path: { slug: "article" } },
+  });
+  expect(deletedType.data).toEqual({ ok: true });
+  const listedAfterDelete = await client.GET("/content-types");
+  expect(listedAfterDelete.data?.contentTypes).toEqual([]);
 });
 
 it("signs out and stops authenticating with the cleared session cookie", async () => {
-  await expect(client.auth.logout()).resolves.toEqual({ ok: true });
-  const error = await client.auth.getCurrentUser().catch((caught: unknown) => caught);
-  expect(error).toBeInstanceOf(ResponseError);
-  expect((error as ResponseError).response.status).toBe(401);
+  const loggedOut = await client.POST("/auth/logout");
+  expect(loggedOut.error).toBeUndefined();
+  expect(loggedOut.data).toEqual({ ok: true });
+
+  const result = await client.GET("/auth/me");
+  expect(result.data).toBeUndefined();
+  expect(result.response.status).toBe(401);
 });

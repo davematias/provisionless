@@ -36,11 +36,14 @@
     "lint": "oxlint .",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
+  "dependencies": {
+    "openapi-fetch": "0.17.0"
+  },
   "devDependencies": {
     "@hono/node-server": "2.1.6",
-    "@openapitools/openapi-generator-cli": "2.44.1",
     "@provisionless/api": "*",
     "@provisionless/core": "*",
-    "@types/node": "26.6.1"
+    "@types/node": "26.6.1",
+    "openapi-typescript": "7.13.0"
   }
 }

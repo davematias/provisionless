@@ -1827,6 +1827,33 @@
                             "type": "object",
                             "properties": {},
                             "additionalProperties": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "boolean"
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "start": {
+                                      "type": "string",
+                                      "description": "Start date in YYYY-MM-DD format"
+                                    },
+                                    "end": {
+                                      "type": "string",
+                                      "description": "End date in YYYY-MM-DD format, on or after start"
+                                    }
+                                  },
+                                  "required": [
+                                    "start",
+                                    "end"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "Value for a date-interval field"
+                                }
+                              ],
                               "description": "A string (string or markdown), boolean, YYYY-MM-DD date string, or { start, end } date interval"
                             },
                             "description": "Field values keyed by field name: strings for string/markdown/date, booleans, or { start, end } date intervals"
@@ -1929,6 +1956,32 @@
                     "type": "object",
                     "properties": {},
                     "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "start": {
+                              "type": "string",
+                              "description": "Start date in YYYY-MM-DD format"
+                            },
+                            "end": {
+                              "type": "string",
+                              "description": "End date in YYYY-MM-DD format, on or after start"
+                            }
+                          },
+                          "required": [
+                            "start",
+                            "end"
+                          ],
+                          "description": "Value for a date-interval field"
+                        }
+                      ],
                       "description": "A string (string or markdown), boolean, YYYY-MM-DD date string, or { start, end } date interval"
                     },
                     "description": "Field values keyed by field name: strings for string/markdown/date, booleans, or { start, end } date intervals"
@@ -1962,6 +2015,33 @@
                           "type": "object",
                           "properties": {},
                           "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "start": {
+                                    "type": "string",
+                                    "description": "Start date in YYYY-MM-DD format"
+                                  },
+                                  "end": {
+                                    "type": "string",
+                                    "description": "End date in YYYY-MM-DD format, on or after start"
+                                  }
+                                },
+                                "required": [
+                                  "start",
+                                  "end"
+                                ],
+                                "additionalProperties": false,
+                                "description": "Value for a date-interval field"
+                              }
+                            ],
                             "description": "A string (string or markdown), boolean, YYYY-MM-DD date string, or { start, end } date interval"
                           },
                           "description": "Field values keyed by field name: strings for string/markdown/date, booleans, or { start, end } date intervals"
@@ -2122,6 +2202,33 @@
                           "type": "object",
                           "properties": {},
                           "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "start": {
+                                    "type": "string",
+                                    "description": "Start date in YYYY-MM-DD format"
+                                  },
+                                  "end": {
+                                    "type": "string",
+                                    "description": "End date in YYYY-MM-DD format, on or after start"
+                                  }
+                                },
+                                "required": [
+                                  "start",
+                                  "end"
+                                ],
+                                "additionalProperties": false,
+                                "description": "Value for a date-interval field"
+                              }
+                            ],
                             "description": "A string (string or markdown), boolean, YYYY-MM-DD date string, or { start, end } date interval"
                           },
                           "description": "Field values keyed by field name: strings for string/markdown/date, booleans, or { start, end } date intervals"
@@ -2231,6 +2338,32 @@
                     "type": "object",
                     "properties": {},
                     "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "start": {
+                              "type": "string",
+                              "description": "Start date in YYYY-MM-DD format"
+                            },
+                            "end": {
+                              "type": "string",
+                              "description": "End date in YYYY-MM-DD format, on or after start"
+                            }
+                          },
+                          "required": [
+                            "start",
+                            "end"
+                          ],
+                          "description": "Value for a date-interval field"
+                        }
+                      ],
                       "description": "A string (string or markdown), boolean, YYYY-MM-DD date string, or { start, end } date interval"
                     },
                     "description": "Field values keyed by field name: strings for string/markdown/date, booleans, or { start, end } date intervals"
@@ -2264,6 +2397,33 @@
                           "type": "object",
                           "properties": {},
                           "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "start": {
+                                    "type": "string",
+                                    "description": "Start date in YYYY-MM-DD format"
+                                  },
+                                  "end": {
+                                    "type": "string",
+                                    "description": "End date in YYYY-MM-DD format, on or after start"
+                                  }
+                                },
+                                "required": [
+                                  "start",
+                                  "end"
+                                ],
+                                "additionalProperties": false,
+                                "description": "Value for a date-interval field"
+                              }
+                            ],
                             "description": "A string (string or markdown), boolean, YYYY-MM-DD date string, or { start, end } date interval"
                           },
                           "description": "Field values keyed by field name: strings for string/markdown/date, booleans, or { start, end } date intervals"

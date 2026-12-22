@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 
-import { ResponseError, createApiClient } from "./index.ts";
+import { createApiClient } from "./index.ts";
 
 function jsonResponse(body: unknown, init: ResponseInit = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -10,46 +10,55 @@ function jsonResponse(body: unknown, init: ResponseInit = {}): Response {
   });
 }
 
+function requestFrom(call: [Request] | undefined): Request {
+  if (!call?.[0]) {
+    throw new Error("Expected fetch to be called with a Request.");
+  }
+  return call[0];
+}
+
 it("rejects an empty base URL", () => {
   expect(() => createApiClient({ baseUrl: "   " })).toThrow(/non-empty baseUrl/);
   expect(() => createApiClient({ baseUrl: "///" })).toThrow(/non-empty baseUrl/);
 });
 
-it("uses the configured base URL, credentials, and headers for generated requests", async () => {
-  const fetchApi = vi.fn(async () => jsonResponse({ status: "ok" }));
+it("uses the configured base URL, credentials, and headers for requests", async () => {
+  const fetch = vi.fn(async (_request: Request) => jsonResponse({ status: "ok" }));
   const client = createApiClient({
     baseUrl: "https://api.example.com/v1///",
-    fetchApi,
+    fetch,
     headers: { "x-client": "tests" },
   });
 
-  const result = await client.health.getHealth();
+  const result = await client.GET("/health");
 
-  expect(result).toEqual({ status: "ok" });
-  expect(fetchApi).toHaveBeenCalledTimes(1);
-  const call = fetchApi.mock.calls[0] as unknown as [string, RequestInit];
-  expect(call[0]).toBe("https://api.example.com/v1/health");
-  expect(call[1].method).toBe("GET");
-  expect(call[1].credentials).toBe("include");
-  expect(call[1].headers).toMatchObject({ "x-client": "tests" });
+  expect(result.error).toBeUndefined();
+  expect(result.data).toEqual({ status: "ok" });
+  expect(result.response.status).toBe(200);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  const request = requestFrom(fetch.mock.calls[0] as [Request] | undefined);
+  expect(request.url).toBe("https://api.example.com/v1/health");
+  expect(request.method).toBe("GET");
+  expect(request.credentials).toBe("include");
+  expect(request.headers.get("x-client")).toBe("tests");
 });
 
 it("allows overriding the credentials mode", async () => {
-  const fetchApi = vi.fn(async () => jsonResponse({ status: "ok" }));
+  const fetch = vi.fn(async (_request: Request) => jsonResponse({ status: "ok" }));
   const client = createApiClient({
     baseUrl: "https://api.example.com",
     credentials: "same-origin",
-    fetchApi,
+    fetch,
   });
 
-  await client.health.getHealth();
+  await client.GET("/health");
 
-  const [, init] = fetchApi.mock.calls[0] as unknown as [string, RequestInit];
-  expect(init.credentials).toBe("same-origin");
+  const request = requestFrom(fetch.mock.calls[0] as [Request] | undefined);
+  expect(request.credentials).toBe("same-origin");
 });
 
 it("sends JSON request bodies to the configured path", async () => {
-  const fetchApi = vi.fn(async () =>
+  const fetch = vi.fn(async (_request: Request) =>
     jsonResponse({
       contentType: {
         slug: "blog",
@@ -60,34 +69,40 @@ it("sends JSON request bodies to the configured path", async () => {
       },
     }),
   );
-  const client = createApiClient({ baseUrl: "https://api.example.com", fetchApi });
+  const client = createApiClient({ baseUrl: "https://api.example.com", fetch });
 
-  await client.contentTypes.putContentType({
-    slug: "blog",
-    putContentTypeRequest: {
+  const result = await client.PUT("/content-types/{slug}", {
+    params: { path: { slug: "blog" } },
+    body: {
       name: "Blog",
       fields: [{ name: "title", type: "string" }],
     },
   });
 
-  const [url, init] = fetchApi.mock.calls[0] as unknown as [string, RequestInit];
-  expect(url).toBe("https://api.example.com/content-types/blog");
-  expect(init.method).toBe("PUT");
-  expect(init.headers).toMatchObject({ "Content-Type": "application/json" });
-  expect(JSON.parse(String(init.body))).toEqual({
+  const request = requestFrom(fetch.mock.calls[0] as [Request] | undefined);
+  expect(request.url).toBe("https://api.example.com/content-types/blog");
+  expect(request.method).toBe("PUT");
+  expect(request.headers.get("content-type")).toBe("application/json");
+  expect(await request.json()).toEqual({
     name: "Blog",
     fields: [{ name: "title", type: "string" }],
   });
+  expect(result.data?.contentType).toMatchObject({ slug: "blog", name: "Blog" });
 });
 
-it("parses generated model responses", async () => {
-  const fetchApi = vi.fn(async () =>
+it("preserves string, boolean, and date-interval entry values in requests and responses", async () => {
+  const values = {
+    title: "Hello",
+    published: true,
+    range: { start: "2026-01-01", end: "2026-01-02" },
+  };
+  const fetch = vi.fn(async (_request: Request) =>
     jsonResponse(
       {
         entry: {
-          id: "entry-1",
           type: "blog",
-          values: { title: "Hello" },
+          id: "entry-1",
+          values,
           createdAt: "2026-01-01T00:00:00.000Z",
           updatedAt: "2026-01-01T00:00:00.000Z",
         },
@@ -95,34 +110,31 @@ it("parses generated model responses", async () => {
       { status: 201 },
     ),
   );
-  const client = createApiClient({ baseUrl: "https://api.example.com", fetchApi });
+  const client = createApiClient({ baseUrl: "https://api.example.com", fetch });
 
-  const result = await client.content.createContentEntry({
-    slug: "blog",
-    createContentEntryRequest: { values: { title: "Hello", published: true } },
+  const result = await client.POST("/content/{slug}", {
+    params: { path: { slug: "blog" } },
+    body: { values },
   });
 
-  const [url, init] = fetchApi.mock.calls[0] as unknown as [string, RequestInit];
-  expect(url).toBe("https://api.example.com/content/blog");
-  expect(init.method).toBe("POST");
-  expect(JSON.parse(String(init.body))).toEqual({
-    values: { title: "Hello", published: true },
-  });
-  expect(result.entry).toMatchObject({ id: "entry-1", type: "blog" });
+  const request = requestFrom(fetch.mock.calls[0] as [Request] | undefined);
+  expect(request.url).toBe("https://api.example.com/content/blog");
+  expect(request.method).toBe("POST");
+  expect(await request.json()).toEqual({ values });
+  expect(result.data?.entry).toMatchObject({ id: "entry-1", type: "blog", values });
 });
 
-it("throws a ResponseError with the API response for error statuses", async () => {
-  const fetchApi = vi.fn(async () =>
+it("returns typed API errors without throwing", async () => {
+  const fetch = vi.fn(async (_request: Request) =>
     jsonResponse({ error: "Invalid credentials" }, { status: 401 }),
   );
-  const client = createApiClient({ baseUrl: "https://api.example.com", fetchApi });
+  const client = createApiClient({ baseUrl: "https://api.example.com", fetch });
 
-  const error = await client.auth
-    .login({ loginRequest: { username: "admin", password: "wrong" } })
-    .catch((caught: unknown) => caught);
+  const result = await client.POST("/auth/login", {
+    body: { username: "admin", password: "wrong" },
+  });
 
-  expect(error).toBeInstanceOf(ResponseError);
-  const responseError = error as ResponseError;
-  expect(responseError.response.status).toBe(401);
-  await expect(responseError.response.json()).resolves.toEqual({ error: "Invalid credentials" });
+  expect(result.data).toBeUndefined();
+  expect(result.error).toEqual({ error: "Invalid credentials" });
+  expect(result.response.status).toBe(401);
 });

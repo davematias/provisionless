@@ -1,2 +1,2 @@
 export * from "./client.ts";
-export * from "./generated/index.js";
+export type { components, operations, paths } from "./generated/openapi.ts";

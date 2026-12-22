@@ -15,10 +15,15 @@ export const ContentTypeSchema = z.object({
   updatedAt: z.string(),
 });
 
-// Kept free-form instead of a union: OpenAPI Generator's typescript-fetch target models
-// `anyOf` as only its last branch, which would drop string and boolean values from the client.
+export const ContentDateIntervalValueSchema = z
+  .object({
+    start: z.string().describe("Start date in YYYY-MM-DD format"),
+    end: z.string().describe("End date in YYYY-MM-DD format, on or after start"),
+  })
+  .describe("Value for a date-interval field");
+
 export const ContentEntryValueSchema = z
-  .unknown()
+  .union([z.string(), z.boolean(), ContentDateIntervalValueSchema])
   .describe(
     "A string (string or markdown), boolean, YYYY-MM-DD date string, or { start, end } date interval",
   );

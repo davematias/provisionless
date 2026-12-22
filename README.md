@@ -89,9 +89,9 @@ configures the API base URL and session-cookie credentials. See
 [packages/api-client/README.md](packages/api-client/README.md) for usage, generation, and release
 details.
 
-`npm run api-client:generate` generates the client on demand; the package build also generates it from
-the current `openapi.json`, and the generated output is not committed. Building and testing the client
-(including root `npm run check` and `npm run build`) needs Java 11+ for the OpenAPI Generator CLI.
+`npm run api-client:generate` generates the types on demand; the package build also generates them
+from the current `openapi.json`, and the generated output is not committed. Building and testing the
+client (including root `npm run check` and `npm run build`) only needs the repository's Node.js toolchain.
 
 ## Content model
 
