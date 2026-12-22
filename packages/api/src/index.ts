@@ -12,6 +12,7 @@ export { SESSION_COOKIE, SESSION_TTL_SECONDS } from "./auth/session.ts";
 export type { AppEnv, SessionDependencies } from "./auth/session.ts";
 export {
   ContentService,
+  ContentTypeInUseError,
   ContentTypeNotFoundError,
   ContentEntryNotFoundError,
   ContentEntryValidationError,

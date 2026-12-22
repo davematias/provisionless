@@ -23,6 +23,12 @@ export function contentErrorMessage(error: unknown, fallback: string): string {
     if (error.status === 403) {
       return "Only administrators can manage content types.";
     }
+    if (error.status === 409) {
+      return "This content type cannot be edited while it has entries.";
+    }
+    if (error.status >= 500) {
+      return fallback;
+    }
     return error.message;
   }
   return fallback;

@@ -16,11 +16,14 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import DeleteContentTypeDialog from "../../../components/delete-content-type-dialog.tsx";
 import { contentErrorMessage, listContentTypes, type ContentType } from "../../../lib/content.ts";
 
 export default function ContentTypesPage() {
   const [contentTypes, setContentTypes] = useState<ContentType[] | undefined>();
   const [error, setError] = useState<string | undefined>();
+  const [notice, setNotice] = useState<string | undefined>();
+  const [deleting, setDeleting] = useState<ContentType | undefined>();
 
   useEffect(() => {
     let active = true;
@@ -58,6 +61,11 @@ export default function ContentTypesPage() {
       {error ? (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+      {notice ? (
+        <Alert>
+          <AlertDescription>{notice}</AlertDescription>
         </Alert>
       ) : null}
 
@@ -101,6 +109,19 @@ export default function ContentTypesPage() {
                             Entries
                           </Link>
                         </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive hover:text-destructive"
+                          aria-label={`Delete ${contentType.slug}`}
+                          onClick={() => {
+                            setNotice(undefined);
+                            setDeleting(contentType);
+                          }}
+                        >
+                          Delete
+                        </Button>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -110,6 +131,19 @@ export default function ContentTypesPage() {
           )}
         </CardContent>
       </Card>
+
+      {deleting ? (
+        <DeleteContentTypeDialog
+          key={deleting.slug}
+          contentType={deleting}
+          onClose={() => setDeleting(undefined)}
+          onDeleted={(slug) => {
+            setContentTypes((current) => (current ?? []).filter((entry) => entry.slug !== slug));
+            setDeleting(undefined);
+            setNotice(`Deleted content type ${slug}.`);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

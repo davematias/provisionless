@@ -24,6 +24,7 @@ import {
   ContentEntryNotFoundError,
   ContentEntryValidationError,
   ContentService,
+  ContentTypeInUseError,
   ContentTypeNotFoundError,
   ContentTypeValidationError,
 } from "./service.ts";
@@ -41,6 +42,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function mappedError(c: Context<AppEnv>, error: unknown): Response | undefined {
   if (error instanceof ContentTypeNotFoundError) {
     return c.json({ error: "Content type not found" }, 404);
+  }
+  if (error instanceof ContentTypeInUseError) {
+    return c.json({ error: "Content type has entries and cannot be edited" }, 409);
   }
   if (error instanceof ContentEntryNotFoundError) {
     return c.json({ error: "Content entry not found" }, 404);
@@ -119,6 +123,7 @@ export function registerContentRoutes(app: Hono<AppEnv>, deps: ContentRoutesDepe
         400: validationErrorResponse("Invalid content type"),
         401: errorResponse("Unauthorized"),
         403: errorResponse("Forbidden"),
+        409: errorResponse("Content type has entries and cannot be edited"),
       },
     }),
     requireAdmin(deps),
