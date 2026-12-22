@@ -1,6 +1,6 @@
 {
   "name": "@provisionless/cli",
-  "version": "0.5.0",
+  "version": "0.8.1",
   "description": "Deploy Provisionless to AWS with a single command.",
   "license": "AGPL-3.0",
   "type": "module",

@@ -7,6 +7,13 @@ command, `provisionless-vX.Y.Z` release tags, and deploy artifact names are unch
 upgrade with `npm install -g @provisionless/cli` (or `npx @provisionless/cli`); the old
 `provisionless` package is deprecated and receives no further versions.
 
+## [0.8.1](https://github.com/davematias/provisionless/compare/provisionless-v0.5.0...provisionless-v0.8.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **release:** link CLI releases to the monorepo release train ([#168](https://github.com/davematias/provisionless/issues/168)) ([3fadc10](https://github.com/davematias/provisionless/commit/3fadc10bd1a7cdee362eed63294458a7495fedbe))
+
 ## [0.5.0](https://github.com/davematias/provisionless/compare/provisionless-v0.4.0...provisionless-v0.5.0) (2026-12-17)
 
 

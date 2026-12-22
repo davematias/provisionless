@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/davematias/provisionless/compare/provisionless-monorepo-v0.8.0...provisionless-monorepo-v0.8.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **release:** link CLI releases to the monorepo release train ([#168](https://github.com/davematias/provisionless/issues/168)) ([3fadc10](https://github.com/davematias/provisionless/commit/3fadc10bd1a7cdee362eed63294458a7495fedbe))
+
 ## [0.8.0](https://github.com/davematias/provisionless/compare/provisionless-monorepo-v0.7.0...provisionless-monorepo-v0.8.0) (2026-12-22)
 
 

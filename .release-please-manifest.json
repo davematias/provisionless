@@ -1,6 +1,6 @@
 {
-  ".": "0.8.0",
-  "packages/cli": "0.5.0",
+  ".": "0.8.1",
+  "packages/cli": "0.8.1",
   "packages/mcp-server": "1.0.0",
   "packages/api-client": "1.0.0"
 }
