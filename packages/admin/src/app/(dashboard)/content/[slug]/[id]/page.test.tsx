@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const navigation = vi.hoisted(() => ({
@@ -76,6 +76,35 @@ it("prefills an entry and saves updates", async () => {
   expect(JSON.parse(String(put?.[1]?.body))).toEqual({
     values: { title: "Updated", published: true },
   });
+});
+
+it("deletes an entry from the edit page after confirmation", async () => {
+  const fetchMock = vi.fn(async (input: unknown, init?: RequestInit) => {
+    if (init?.method === "DELETE") {
+      return new Response(JSON.stringify({ ok: true }));
+    }
+    return new Response(
+      JSON.stringify(String(input).endsWith("/content-types/post") ? { contentType } : { entry }),
+    );
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  render(<EditContentEntryPage />);
+
+  await screen.findByLabelText("title *");
+  fireEvent.click(screen.getByRole("button", { name: "Delete entry" }));
+  const dialog = await screen.findByRole("dialog", { name: "Delete entry" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(fetchMock.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
+
+  fireEvent.click(screen.getByRole("button", { name: "Delete entry" }));
+  const confirmed = await screen.findByRole("dialog", { name: "Delete entry" });
+  fireEvent.click(within(confirmed).getByRole("button", { name: "Delete entry" }));
+
+  await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/content/post"));
+  const deletion = fetchMock.mock.calls.find(([, init]) => init?.method === "DELETE");
+  expect(deletion?.[0]).toBe(`${API}/content/post/entry-1`);
+  expect(deletion?.[1]).toMatchObject({ method: "DELETE", credentials: "include" });
 });
 
 it("shows a not-found message for an unknown entry", async () => {

@@ -1,15 +1,6 @@
 "use client";
 
-import {
-  Alert,
-  AlertDescription,
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@provisionless/design-system";
+import { Alert, AlertDescription, Button, Card, CardContent } from "@provisionless/design-system";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -73,34 +64,46 @@ export default function EditContentTypePage() {
           <AlertDescription>{error ?? "Content type not found."}</AlertDescription>
         </Alert>
         <Button asChild variant="outline">
-          <Link href="/content-types">Back to content</Link>
+          <Link href="/content-types">Back to content types</Link>
         </Button>
       </div>
     );
   }
 
-  if (entryCount > 0) {
-    return (
-      <Card className="max-w-3xl">
-        <CardHeader>
-          <CardTitle>{contentType.name}</CardTitle>
-          <CardDescription>Content type schema: {contentType.slug}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <Alert>
-            <AlertDescription>
-              This content type has {entryCount} {entryCount === 1 ? "entry" : "entries"} and cannot
-              be edited while entries exist. Delete its entries or the content type to change the
-              schema.
-            </AlertDescription>
-          </Alert>
-          <Button asChild variant="outline">
-            <Link href={`/content/${encodeURIComponent(slug)}`}>View entries</Link>
-          </Button>
-        </CardContent>
-      </Card>
-    );
-  }
+  const entriesHref = `/content/${encodeURIComponent(slug)}`;
 
-  return <ContentTypeEditor initial={contentType} />;
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight">{contentType.name}</h1>
+          <p className="text-sm text-muted-foreground">Content type: {contentType.slug}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link href={entriesHref}>View entries</Link>
+          </Button>
+          <Button asChild>
+            <Link href={`${entriesHref}/new`}>New entry</Link>
+          </Button>
+        </div>
+      </div>
+
+      {entryCount > 0 ? (
+        <Card className="max-w-3xl">
+          <CardContent className="pt-6">
+            <Alert>
+              <AlertDescription>
+                This content type has {entryCount} {entryCount === 1 ? "entry" : "entries"} and
+                cannot be edited while entries exist. Delete its entries or the content type to
+                change the schema.
+              </AlertDescription>
+            </Alert>
+          </CardContent>
+        </Card>
+      ) : (
+        <ContentTypeEditor initial={contentType} />
+      )}
+    </div>
+  );
 }

@@ -9,6 +9,8 @@ export {
 export type { ContentField, ContentFieldType, ContentType } from "./content/content-types.ts";
 export {
   createContentEntry,
+  deleteContentEntry,
+  entrySummary,
   getContentEntry,
   listContentEntries,
   updateContentEntry,

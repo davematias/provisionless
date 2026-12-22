@@ -38,12 +38,18 @@ it("lists content types with edit and entries links", async () => {
   render(<ContentTypesPage />);
 
   await screen.findByText("Post");
+  expect(screen.getByRole("heading", { name: "Content types" })).toBeDefined();
   expect(screen.getByText("post")).toBeDefined();
   expect(screen.getByText("2")).toBeDefined();
   expect(screen.getByRole("link", { name: "Edit" }).getAttribute("href")).toBe(
     "/content-types/post/edit",
   );
-  expect(screen.getByRole("link", { name: "Entries" }).getAttribute("href")).toBe("/content/post");
+  expect(screen.getByRole("link", { name: "View entries for Post" }).getAttribute("href")).toBe(
+    "/content/post",
+  );
+  expect(screen.getByRole("link", { name: "New entry for Post" }).getAttribute("href")).toBe(
+    "/content/post/new",
+  );
   expect(screen.getByRole("button", { name: "Delete post" })).toBeDefined();
   expect(screen.getByRole("link", { name: "New content type" }).getAttribute("href")).toBe(
     "/content-types/new",
