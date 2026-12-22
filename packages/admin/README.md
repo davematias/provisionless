@@ -80,6 +80,16 @@ returns them there after signing in; already-authenticated visitors to `/login` 
 requested page (or the admin home). The public routes are the allowlist in
 `src/lib/session.ts` (`PUBLIC_PATHS`): `/login`, `/forgot`, and `/reset`.
 
+## Dashboard
+
+`/` is a live overview backed by the content API. It lists each content type with its entry count
+and links to view its entries or create a new entry, shows the five most recently updated entries
+with links to their edit pages, and offers quick actions to create a content type or entry.
+
+When no content types exist, the dashboard shows a call to action to create the first one. If several
+types exist, **New content entry** opens a picker to choose a type; with one type it links straight
+to the entry form, and with none it prompts to create a content type first.
+
 ## Content management
 
 The sidebar's **Content** link opens `/content-types`, which lists the schemas defined through the
