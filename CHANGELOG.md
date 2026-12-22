@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.7.0](https://github.com/davematias/provisionless/compare/provisionless-monorepo-v0.6.0...provisionless-monorepo-v0.7.0) (2026-12-22)
+
+
+### Features
+
+* **admin:** support date, date-interval, and markdown field editors ([#157](https://github.com/davematias/provisionless/issues/157)) ([12dbebf](https://github.com/davematias/provisionless/commit/12dbebf3ed740e013830185c0e2135ac0ee02032))
+* **api-client:** add generated TypeScript fetch client ([#159](https://github.com/davematias/provisionless/issues/159)) ([5cbfd08](https://github.com/davematias/provisionless/commit/5cbfd088350b0abf407e1c2b019c128940a05c27))
+* **content:** add date, date-interval, and markdown field types ([#155](https://github.com/davematias/provisionless/issues/155)) ([10f7604](https://github.com/davematias/provisionless/commit/10f760490b5e0dc5dba899f1854380a24f62579b))
+* **design-system:** add broader admin component library ([#158](https://github.com/davematias/provisionless/issues/158)) ([801e1f2](https://github.com/davematias/provisionless/commit/801e1f23eb045d076fcbcb192faadd13562354f9))
+* **design-system:** add date pickers and Markdown editor ([#153](https://github.com/davematias/provisionless/issues/153)) ([d55fd17](https://github.com/davematias/provisionless/commit/d55fd17dfc93d4a75240b942fa4f8680e2d20104))
+
 ## [0.6.0](https://github.com/davematias/provisionless/compare/provisionless-monorepo-v0.5.0...provisionless-monorepo-v0.6.0) (2026-12-17)
 
 
