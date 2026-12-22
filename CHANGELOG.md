@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.8.0](https://github.com/davematias/provisionless/compare/provisionless-monorepo-v0.7.0...provisionless-monorepo-v0.8.0) (2026-12-22)
+
+
+### Features
+
+* **admin:** add content type deletion and edit lock ([#165](https://github.com/davematias/provisionless/issues/165)) ([e32097d](https://github.com/davematias/provisionless/commit/e32097d58f986632dbfd4ad297fc0042bb2e9316))
+* **admin:** add user management page ([#163](https://github.com/davematias/provisionless/issues/163)) ([6aec162](https://github.com/davematias/provisionless/commit/6aec162202bc98f6fe04a5d3f5226b20411e0925))
+* **admin:** make content entries easier to manage ([#167](https://github.com/davematias/provisionless/issues/167)) ([0939e98](https://github.com/davematias/provisionless/commit/0939e982dd2c0b124f0f78d9598fe37e0393e13c))
+* **admin:** make dashboard a live content overview ([#166](https://github.com/davematias/provisionless/issues/166)) ([ddada12](https://github.com/davematias/provisionless/commit/ddada1247e71cc5d96ee819ca7c2b467a3a6588b))
+
 ## [0.7.0](https://github.com/davematias/provisionless/compare/provisionless-monorepo-v0.6.0...provisionless-monorepo-v0.7.0) (2026-12-22)
 
 
