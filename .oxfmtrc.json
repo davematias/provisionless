@@ -12,5 +12,10 @@
   "bracketSameLine": false,
   "bracketSpacing": true,
   "sortPackageJson": false,
-  "ignorePatterns": ["openapi.json", "CHANGELOG.md", "**/CHANGELOG.md"]
+  "ignorePatterns": [
+    "openapi.json",
+    "CHANGELOG.md",
+    "**/CHANGELOG.md",
+    "packages/api-client/src/generated"
+  ]
 }

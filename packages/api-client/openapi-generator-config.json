@@ -1,0 +1,12 @@
+{
+  "generatorName": "typescript-fetch",
+  "additionalProperties": {
+    "supportsES6": true,
+    "importFileExtension": ".js",
+    "useSingleRequestParameter": true,
+    "enumPropertyNaming": "UPPERCASE",
+    "modelPropertyNaming": "original",
+    "disallowAdditionalPropertiesIfNotPresent": false,
+    "withoutRuntimeChecks": false
+  }
+}

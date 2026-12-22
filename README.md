@@ -15,11 +15,12 @@ A lightweight, self-hosted headless CMS with no infrastructure to provision or m
 
 This is an npm workspaces monorepo. The shipped product is made of three co-located components:
 
-| Package                | Directory        | Purpose                                                         |
-| ---------------------- | ---------------- | --------------------------------------------------------------- |
-| `@provisionless/admin` | `packages/admin` | Admin website for managing content.                             |
-| `@provisionless/api`   | `packages/api`   | Backend/content API service.                                    |
-| `@provisionless/cli`   | `packages/cli`   | Deploy CLI; the single entry point for deploying Provisionless. |
+| Package                     | Directory             | Purpose                                                         |
+| --------------------------- | --------------------- | --------------------------------------------------------------- |
+| `@provisionless/admin`      | `packages/admin`      | Admin website for managing content.                             |
+| `@provisionless/api`        | `packages/api`        | Backend/content API service.                                    |
+| `@provisionless/cli`        | `packages/cli`        | Deploy CLI; the single entry point for deploying Provisionless. |
+| `@provisionless/api-client` | `packages/api-client` | Generated TypeScript fetch client for the API.                  |
 
 Each package lives under `packages/*`, installs and builds independently, and inherits a shared
 TypeScript config (`tsconfig.base.json` at the repo root).
@@ -79,6 +80,18 @@ logged otherwise; both paths link to the admin app's `/reset` page.
 `@provisionless/mcp-server` exposes the API as MCP tools for local AI agents such as Claude Desktop,
 Cursor, and OpenAI Codex. See [docs/agents.md](docs/agents.md) for installation, client
 configuration, authentication, security, example workflows, and troubleshooting.
+
+## API client
+
+`@provisionless/api-client` is a typed TypeScript fetch client generated from [openapi.json](openapi.json).
+It exports the generated API classes and models plus a `createApiClient` helper that configures the
+API base URL and session-cookie credentials. See
+[packages/api-client/README.md](packages/api-client/README.md) for usage, regeneration, and release
+details.
+
+`npm run api-client:generate` regenerates the committed client after `openapi.json` changes, and
+`npm run api-client:check` (also part of `npm run check` and CI) fails when the two drift apart.
+Both commands need Java 11+ for the OpenAPI Generator CLI.
 
 ## Content model
 
