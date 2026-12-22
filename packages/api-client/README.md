@@ -101,7 +101,9 @@ try {
 
 ## Development
 
-The generated code lives in `src/generated/` and must not be edited by hand. `src/client.ts` adds the
+The generated code lives in `src/generated/` and is a gitignored build artifact, not committed. The
+build regenerates it from the repository's `openapi.json` before compiling, so the released package
+always matches the current API spec. Do not edit generated files by hand. `src/client.ts` adds the
 small `createApiClient` wrapper, and `src/index.ts` exports both.
 
 ### Generator prerequisites
@@ -117,37 +119,34 @@ small `createApiClient` wrapper, and `src/index.ts` exports both.
   export PATH="$JAVA_HOME/bin:$PATH"
   ```
 
-### Regenerate and check
+### Generate
 
-From the repository root, after changing `openapi.json` (or the route schemas that generate it):
+From the repository root, to produce the client without building:
 
 ```bash
-npm run api-client:generate   # regenerate src/generated from openapi.json
-npm run api-client:check      # verify committed output matches openapi.json
+npm run api-client:generate
 ```
 
-Or from the package: `npm run generate --workspace=@provisionless/api-client` and
-`npm run generate:check --workspace=@provisionless/api-client`.
-
-The check regenerates into a temporary directory and fails with the missing, changed, or unexpected
-files when the committed client is stale. It runs in CI, and `npm run check` runs it after
-`openapi:check`, so both the spec and the client stay in sync with the route definitions. The
+Or from the package: `npm run generate --workspace=@provisionless/api-client`. The package build
+(`npm run build --workspace=@provisionless/api-client`) runs this generator automatically. The
 generator configuration is in `openapi-generator-config.json`; the generator version is pinned in
 `openapitools.json`.
 
 ### Tests
 
 ```bash
+npm run build --workspace=@provisionless/api-client # also generates the client
 npm test --workspace=@provisionless/api-client                 # unit tests
 npm run test:integration --workspace=@provisionless/api-client # real API workflow
 npm run typecheck --workspace=@provisionless/api-client
 npm run lint --workspace=@provisionless/api-client
 ```
 
-Unit tests mock `fetch` and cover base URL, credentials, headers, request bodies, response parsing,
-and API errors. The integration test starts the real API in-process with in-memory stores and drives
-sign-in, the session cookie, content type and entry operations, and sign-out through the generated
-client.
+From the repository root, Turborepo builds the package before running its typecheck, unit tests,
+and integration tests. Unit tests mock `fetch` and cover base URL, credentials, headers, request
+bodies, response parsing, and API errors. The integration test starts the real API in-process with
+in-memory stores and drives sign-in, the session cookie, content type and entry operations, and
+sign-out through the generated client.
 
 ### Package verification
 
@@ -165,10 +164,11 @@ are allowed.
 `@provisionless/api-client` is released through release-please with component `api-client`, which
 creates tags in the `api-client-vX.Y.Z` format, and published by
 `.github/workflows/release-api-client.yml` when an `api-client-v*` GitHub release is published or a
-tag is dispatched manually. The workflow verifies the tag, package metadata, tarball contents, and
-that the version is not already on npm, then publishes with provenance and public access. The
-package starts at `0.0.0` until release-please proposes its first version. Full operational details
-live in [`docs/releases.md`](../../docs/releases.md).
+tag is dispatched manually. The workflow installs Java, generates the client through the package
+build, verifies the tag, package metadata, tarball contents, and that the version is not already on
+npm, then publishes with provenance and public access. The package starts at `0.0.0` until
+release-please proposes its first version. Full operational details live in
+[`docs/releases.md`](../../docs/releases.md).
 
 ### First publish and trusted publishing
 

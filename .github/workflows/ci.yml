@@ -37,9 +37,6 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: API client drift check
-        run: npm run api-client:check
-
       - name: Lint
         run: npm run lint
 
@@ -134,6 +131,12 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Set up Java for the OpenAPI Generator
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
 
       - name: Integration tests
         run: npm run test:integration

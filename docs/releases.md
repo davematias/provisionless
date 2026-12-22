@@ -312,6 +312,7 @@ that, delete any bootstrap token and restrict both packages to trusted publisher
 `@provisionless/api-client` is published by `.github/workflows/release-api-client.yml` for
 `api-client-vX.Y.Z` release tags. The job:
 
+- regenerates the client from `openapi.json` as part of the package build;
 - checks that the tag matches `packages/api-client/package.json`;
 - confirms the package name, public access, license, repository directory, engines, publish files,
   and `main`/`types` entry points;

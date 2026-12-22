@@ -21,14 +21,13 @@
     "openapi:generate": "npm run build --workspace=@provisionless/core && npm run openapi:generate --workspace=@provisionless/api",
     "openapi:check": "npm run build --workspace=@provisionless/core && npm run openapi:check --workspace=@provisionless/api",
     "api-client:generate": "npm run generate --workspace=@provisionless/api-client",
-    "api-client:check": "npm run generate:check --workspace=@provisionless/api-client",
     "test": "turbo run test",
     "test:integration": "turbo run test:integration",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
-    "check": "turbo run lint typecheck test && npm run openapi:check && npm run api-client:check && npm run format:check",
+    "check": "turbo run lint typecheck test && npm run openapi:check && npm run format:check",
     "prepare": "husky"
   },
   "lint-staged": {
