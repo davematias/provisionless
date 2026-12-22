@@ -1,6 +1,11 @@
 export { ContentApiError, contentErrorMessage } from "./content/errors.ts";
 export type { ContentFieldError } from "./content/errors.ts";
-export { getContentType, listContentTypes, saveContentType } from "./content/content-types.ts";
+export {
+  deleteContentType,
+  getContentType,
+  listContentTypes,
+  saveContentType,
+} from "./content/content-types.ts";
 export type { ContentField, ContentFieldType, ContentType } from "./content/content-types.ts";
 export {
   createContentEntry,

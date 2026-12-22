@@ -21,6 +21,14 @@ export class ContentTypeNotFoundError extends Error {
   }
 }
 
+/** Raised when a content schema has entries and its definition cannot be replaced. */
+export class ContentTypeInUseError extends Error {
+  constructor(slug: string) {
+    super(`Content type "${slug}" has entries and cannot be edited`);
+    this.name = "ContentTypeInUseError";
+  }
+}
+
 /**
  * Content schema and entry use cases: lookups, validation, ordering, and the cascade between a
  * schema and its entries. Routes translate these results and errors into HTTP responses.
@@ -54,15 +62,21 @@ export class ContentService {
   }
 
   /**
-   * Validates and stores a schema, replacing any existing schema with the same slug.
+   * Validates and stores a schema, replacing any existing schema with the same slug. Existing
+   * entries would be invalidated by a schema change, so a type with entries cannot be edited.
    *
    * @throws {ContentTypeValidationError} When the name or fields are invalid.
+   * @throws {ContentTypeInUseError} When the content type already has entries.
    */
   async putContentType(slug: string, body: Record<string, unknown>): Promise<ContentType> {
     const candidate = { slug, name: body.name, fields: body.fields };
     const errors = validateContentType(candidate);
     if (errors.length > 0) {
       throw new ContentTypeValidationError(errors);
+    }
+    const entries = await this.#entries.list(slug);
+    if (entries.length > 0) {
+      throw new ContentTypeInUseError(slug);
     }
     return this.#types.put(candidate as ContentTypeInput);
   }

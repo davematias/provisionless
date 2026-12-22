@@ -1678,6 +1678,25 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Content type has entries and cannot be edited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           }
         }
       },

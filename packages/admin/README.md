@@ -88,6 +88,11 @@ content API (`GET /content-types`).
 - `/content-types/new` and `/content-types/:slug/edit` use a dynamic field editor: add or remove
   fields, choose `string` or `boolean`, mark fields required, and save the schema with `PUT
 /content-types/:slug`.
+- `/content-types` also offers a **Delete** action with a confirmation dialog warning that the
+  content type and all of its entries will be permanently deleted (`DELETE /content-types/:slug`).
+- A content type that already has entries opens in a read-only state instead of the field editor;
+  the API rejects schema changes to an in-use type with `409 Conflict` until its entries or the
+  content type are deleted.
 - `/content/:slug` lists entries for a type in a table and links to the new/edit entry forms.
 - `/content/:slug/new` and `/content/:slug/:id` render a form from the schema: a text input for
   string fields and a checkbox for booleans. Saves call `POST /content/:slug` or `PUT

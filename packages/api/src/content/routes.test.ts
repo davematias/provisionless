@@ -285,6 +285,39 @@ it("rejects invalid schema updates with field errors", async () => {
   expect(body.errors.map((error) => error.field)).toEqual(["name", "fields[0].type"]);
 });
 
+it("rejects schema updates while the content type has entries", async () => {
+  const cookie = await createSchema("post");
+  const created = await request(cookie, "POST", "/content/post", {
+    values: { title: "Hello" },
+  });
+  expect(created.status).toBe(201);
+  const createdBody = (await created.json()) as { entry: { id: string } };
+
+  const blocked = await request(cookie, "PUT", "/content-types/post", {
+    name: "Updated post",
+    fields: [{ name: "headline", type: "string" }],
+  });
+  expect(blocked.status).toBe(409);
+  expect(await blocked.json()).toEqual({
+    error: "Content type has entries and cannot be edited",
+  });
+
+  const stored = await request(cookie, "GET", "/content-types/post");
+  const storedBody = (await stored.json()) as { contentType: { name: string; fields: unknown[] } };
+  expect(storedBody.contentType.name).toBe("Post");
+  expect(storedBody.contentType.fields).toHaveLength(2);
+
+  const deleted = await request(cookie, "DELETE", `/content/post/${createdBody.entry.id}`);
+  expect(deleted.status).toBe(200);
+  const updated = await request(cookie, "PUT", "/content-types/post", {
+    name: "Updated post",
+    fields: [{ name: "headline", type: "string" }],
+  });
+  expect(updated.status).toBe(200);
+  const updatedBody = (await updated.json()) as { contentType: { name: string } };
+  expect(updatedBody.contentType.name).toBe("Updated post");
+});
+
 it("requires a session for content but not an admin, and an admin for schemas", async () => {
   const adminCookie = await createSchema("post");
   const memberCookie = await login("grace");

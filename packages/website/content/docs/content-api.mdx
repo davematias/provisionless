@@ -88,8 +88,13 @@ curl -sS -X POST "$PROVISIONLESS_API_URL/content/blog" \
 A `date-interval` value uses an object with `start` and `end` ISO dates, for example
 `{ "start": "2026-12-10", "end": "2026-12-20" }`; `end` must not be earlier than `start`.
 
-Invalid values are rejected with `400` and a list of field errors. Deleting a content type also
-deletes all of its entries.
+Invalid values are rejected with `400` and a list of field errors. Deleting a content type
+(`DELETE /content-types/{slug}`) also deletes all of its entries.
+
+A content type that has entries cannot be edited: `PUT /content-types/{slug}` returns `409` while
+any entries exist for the slug, because a schema change could invalidate stored values. Delete the
+entries or the content type first if the schema must change. In the admin UI, deleting a content
+type asks for confirmation, and a type with entries opens in a read-only state.
 
 TypeScript projects can call every endpoint with the typed
 [`@provisionless/api-client`](/docs/api-client) package instead of hand-writing HTTP requests.

@@ -7,7 +7,12 @@ import {
 } from "@provisionless/core";
 import { beforeEach, expect, it } from "vitest";
 
-import { ContentEntryNotFoundError, ContentService, ContentTypeNotFoundError } from "./service.ts";
+import {
+  ContentEntryNotFoundError,
+  ContentService,
+  ContentTypeInUseError,
+  ContentTypeNotFoundError,
+} from "./service.ts";
 import type { ContentEntryStore, ContentTypeStore } from "./store.ts";
 
 class MemoryContentTypes implements ContentTypeStore {
@@ -135,6 +140,31 @@ it("rejects invalid schemas without writing them", async () => {
 
   const contentType = await service.getContentType("post");
   expect(contentType.name).toBe("Post");
+});
+
+it("rejects schema updates when the content type has entries", async () => {
+  await service.createEntry("post", { title: "Hello" });
+
+  await expect(
+    service.putContentType("post", {
+      name: "Updated post",
+      fields: [{ name: "headline", type: "string" }],
+    }),
+  ).rejects.toThrow(ContentTypeInUseError);
+
+  const contentType = await service.getContentType("post");
+  expect(contentType.name).toBe("Post");
+  expect(contentType.fields).toEqual([{ name: "title", type: "string", required: true }]);
+});
+
+it("allows schema updates when the content type has no entries", async () => {
+  const updated = await service.putContentType("page", {
+    name: "Landing page",
+    fields: [{ name: "headline", type: "string", required: true }],
+  });
+
+  expect(updated.name).toBe("Landing page");
+  expect(updated.fields).toEqual([{ name: "headline", type: "string", required: true }]);
 });
 
 it("validates entries against the stored schema", async () => {

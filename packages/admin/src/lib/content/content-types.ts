@@ -33,6 +33,11 @@ export async function getContentType(slug: string): Promise<ContentType | undefi
   }
 }
 
+/** Deletes a content type and every entry stored in it. */
+export async function deleteContentType(slug: string): Promise<void> {
+  await request(`/content-types/${encodeURIComponent(slug)}`, { method: "DELETE" });
+}
+
 /** Creates or replaces a content type schema. */
 export async function saveContentType(
   slug: string,
