@@ -20,6 +20,7 @@
     "brand:export": "node brand/export.mjs",
     "openapi:generate": "npm run build --workspace=@provisionless/core && npm run openapi:generate --workspace=@provisionless/api",
     "openapi:check": "npm run build --workspace=@provisionless/core && npm run openapi:check --workspace=@provisionless/api",
+    "api-client:generate": "npm run generate --workspace=@provisionless/api-client",
     "test": "turbo run test",
     "test:integration": "turbo run test:integration",
     "lint": "turbo run lint",

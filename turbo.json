@@ -23,6 +23,22 @@
     "typecheck": {
       "dependsOn": ["^build"],
       "outputs": []
+    },
+    "@provisionless/api-client#build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", "src/generated/**"]
+    },
+    "@provisionless/api-client#typecheck": {
+      "dependsOn": ["build"],
+      "outputs": []
+    },
+    "@provisionless/api-client#test": {
+      "dependsOn": ["build"],
+      "outputs": []
+    },
+    "@provisionless/api-client#test:integration": {
+      "dependsOn": ["build"],
+      "outputs": []
     }
   }
 }

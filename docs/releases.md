@@ -6,19 +6,21 @@ changelog entries. Merging that pull request creates the matching tags and GitHu
 
 ## Packages
 
-The manifest covers three packages:
+The manifest covers four packages:
 
 | Path                  | Package                     | Tag                             |
 | --------------------- | --------------------------- | ------------------------------- |
 | `.`                   | `provisionless-monorepo`    | `provisionless-monorepo-vX.Y.Z` |
 | `packages/cli`        | `@provisionless/cli`        | `provisionless-vX.Y.Z`          |
 | `packages/mcp-server` | `@provisionless/mcp-server` | `mcp-server-vX.Y.Z`             |
+| `packages/api-client` | `@provisionless/api-client` | `api-client-vX.Y.Z`             |
 
 The root release covers the repository as a whole. The CLI release is the one that npm publishing
 and the deploy artifacts use; its `component` is pinned to `provisionless` so tags stay
 `provisionless-vX.Y.Z` even though the npm package is scoped. The MCP server release publishes the
 agent tool package; its `component` is pinned to `mcp-server` so the tag stays short even though the
-package is scoped.
+package is scoped. The API client release publishes the generated TypeScript fetch client; its
+`component` is pinned to `api-client` so its tags are `api-client-vX.Y.Z`.
 
 ### CLI package migration
 
@@ -50,7 +52,7 @@ Private workspace packages (`@provisionless/admin`, `@provisionless/api`,
 not in the manifest, so release-please ignores them. `@provisionless/core` is internal and is not
 released either; the CLI consumes it through the workspace link.
 
-`separate-pull-requests` is disabled, so all three packages share one release pull request.
+`separate-pull-requests` is disabled, so all four packages share one release pull request.
 
 ## Flow
 
@@ -166,11 +168,11 @@ directory is the project root and `.provisionless` is written there.
 
 ### Organization and scope
 
-Both `@provisionless/cli` and `@provisionless/mcp-server` publish under the `@provisionless` npm
-organization. The organization must exist and the publishing account must be a member with write
-access; create it at <https://www.npmjs.com/org/create> and verify access after `npm login` with
-`npm org ls provisionless`. The old unscoped `provisionless` package is deprecated and should not be
-published to again.
+`@provisionless/cli`, `@provisionless/mcp-server`, and `@provisionless/api-client` publish under the
+`@provisionless` npm organization. The organization must exist and the publishing account must be a
+member with write access; create it at <https://www.npmjs.com/org/create> and verify access after
+`npm login` with `npm org ls provisionless`. The old unscoped `provisionless` package is deprecated
+and should not be published to again.
 
 The `@provisionless/cli` package is published to npm by the same workflow as the deploy artifacts.
 The `publish-npm` job runs after the deploy artifacts are attached and:
@@ -305,13 +307,67 @@ without valid configuration. Then configure a trusted publisher at npmjs.com →
 repository `provisionless`, workflow `release-mcp.yml`, and the `npm publish` action allowed. After
 that, delete any bootstrap token and restrict both packages to trusted publishers.
 
+### API client package
+
+`@provisionless/api-client` is published by `.github/workflows/release-api-client.yml` for
+`api-client-vX.Y.Z` release tags. The job:
+
+- generates the client types from `openapi.json` as part of the package build;
+- checks that the tag matches `packages/api-client/package.json`;
+- confirms the package name, public access, license, repository directory, engines, publish files,
+  and `main`/`types` entry points;
+- confirms the version is not already on npm;
+- asserts the tarball contains only `dist/`, `package.json`, `README.md`, `LICENSE`, and a release
+  changelog;
+- publishes with provenance.
+
+Check the contents locally with:
+
+```bash
+npm run build --workspace=@provisionless/api-client
+node packages/api-client/scripts/verify-package.mjs --tag api-client-vX.Y.Z
+```
+
+#### First publish and authentication
+
+Trusted publishing cannot be configured before the package exists. Bootstrap the first version
+from the matching release tag. A manual publish uses the interactive 2FA prompt and carries no
+provenance:
+
+```bash
+git fetch --tags
+git checkout api-client-v0.1.0
+npm ci
+npm run build --workspace=@provisionless/api-client
+npm publish --workspace=@provisionless/api-client --access public
+```
+
+Alternatively, set a granular `NPM_TOKEN` with read/write access to `@provisionless` and dispatch
+the workflow to publish with provenance:
+
+```bash
+gh secret set NPM_TOKEN --repo davematias/provisionless
+gh workflow run release-api-client.yml --ref main -f tag=api-client-v0.1.0
+```
+
+Verify the package:
+
+```bash
+npm view @provisionless/api-client version
+```
+
+Then configure a trusted publisher at npmjs.com → `@provisionless/api-client` → Settings → Trusted
+publishing → GitHub Actions with user `davematias`, repository `provisionless`, workflow
+`release-api-client.yml`, and the `npm publish` action allowed. After that, delete any bootstrap
+token and restrict the package to trusted publishers.
+
 ### Retrying a publish
 
 `workflow_dispatch` with a release tag rebuilds the artifacts and retries the npm publish. Use
-`release-artifacts.yml` for CLI tags and `release-mcp.yml` for MCP tags. They build from the ref
-they run on (pass `--ref main`), so they can bootstrap a tag that predates packaging changes; the
-package version on that ref must still match the tag. They fail loudly when the tag, package
-version, release assets, or npm version do not match.
+`release-artifacts.yml` for CLI tags, `release-mcp.yml` for MCP tags, and `release-api-client.yml` for
+API client tags. They build from the ref they run on (pass `--ref main`), so they can bootstrap a
+tag that predates packaging changes; the package version on that ref must still match the tag. They
+fail loudly when the tag, package version, release assets, or npm version do not match.
 
 ## Verifying a release
 
@@ -330,5 +386,6 @@ version, release assets, or npm version do not match.
 - `npm view @provisionless/mcp-server version` reports the released MCP server version.
 - `npx -y @provisionless/mcp-server` starts the server and reports missing configuration without
   environment variables.
+- `npm view @provisionless/api-client version` reports the released API client version.
 - Running the released CLI outside a checkout (`npx @provisionless/cli@X.Y.Z deploy --dry-run`)
   reports the artifacts being downloaded and verified on the first run and reused on the next.
