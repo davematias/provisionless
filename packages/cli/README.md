@@ -10,7 +10,9 @@ provisionless --version
 ```
 
 The package is a single bundled entry point and includes everything it needs; deploy artifacts are
-downloaded and cached separately for each release.
+downloaded and cached separately for each release. CLI releases follow the Provisionless release
+train: the `@provisionless/cli` version and `provisionless-vX.Y.Z` release tags stay in sync with
+the monorepo release version, and each CLI release ships matching admin and API deploy artifacts.
 
 ### Migrating from `provisionless`
 

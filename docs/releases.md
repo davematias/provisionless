@@ -15,12 +15,20 @@ The manifest covers four packages:
 | `packages/mcp-server` | `@provisionless/mcp-server` | `mcp-server-vX.Y.Z`             |
 | `packages/api-client` | `@provisionless/api-client` | `api-client-vX.Y.Z`             |
 
-The root release covers the repository as a whole. The CLI release is the one that npm publishing
-and the deploy artifacts use; its `component` is pinned to `provisionless` so tags stay
-`provisionless-vX.Y.Z` even though the npm package is scoped. The MCP server release publishes the
-agent tool package; its `component` is pinned to `mcp-server` so the tag stays short even though the
-package is scoped. The API client release publishes the generated TypeScript fetch client; its
-`component` is pinned to `api-client` so its tags are `api-client-vX.Y.Z`.
+The root release and CLI release form a linked release train using the `linked-versions` plugin:
+whenever either component gets a release, release-please sets both to the same version. The root
+package tracks changes to `packages/admin`, `packages/api`, `packages/core`,
+`packages/design-system`, `packages/cli`, and root toolchain files, because those all ship in the
+CLI deploy artifacts. Commits that only touch `docs`, `packages/website`, `packages/mcp-server`,
+`packages/api-client`, `packages/tooling`, `brand`, or `.github` are excluded from the root package
+so they do not trigger a CLI release.
+
+The CLI release is the one that npm publishing and the deploy artifacts use; its `component` is
+pinned to `provisionless` so tags stay `provisionless-vX.Y.Z` even though the npm package is scoped.
+The MCP server release publishes the agent tool package; its `component` is pinned to `mcp-server`
+so the tag stays short even though the package is scoped. The API client release publishes the
+generated TypeScript fetch client; its `component` is pinned to `api-client` so its tags are
+`api-client-vX.Y.Z`.
 
 ### CLI package migration
 
@@ -49,15 +57,20 @@ Or run a command without installing: `npx @provisionless/cli deploy`.
 
 Private workspace packages (`@provisionless/admin`, `@provisionless/api`,
 `@provisionless/design-system`, `@provisionless/tooling`, `@provisionless/website`) are deliberately
-not in the manifest, so release-please ignores them. `@provisionless/core` is internal and is not
-released either; the CLI consumes it through the workspace link.
+not in the manifest as individually pinned entries, so release-please ignores their package
+versions. `@provisionless/core` is internal and is not released either; the CLI consumes it through
+the workspace link. Changes to `admin`, `api`, `design-system`, and `core` still bump the root/CLI
+release train so the shipped deploy artifacts and CLI version stay in sync. The website and tooling
+paths are excluded from that train; the website deploys separately.
 
-`separate-pull-requests` is disabled, so all four packages share one release pull request.
+`separate-pull-requests` is disabled, and the linked root and CLI releases are merged into one
+release pull request; the MCP server and API client releases can join the same pull request.
 
 ## Flow
 
 1. Merge conventional commits to `main`.
-2. The `Release Please` workflow opens or updates a release pull request titled `chore: release main`.
+2. The `Release Please` workflow opens or updates a release pull request with the version bumps and
+   changelog entries (including the linked root and CLI release train).
 3. Review the version bumps and changelogs, then merge the pull request.
 4. release-please creates the tags and GitHub releases and records the new versions in
    `.release-please-manifest.json` and the changelogs.
@@ -101,7 +114,7 @@ and it still has the permissions above.
 
 ## Configuration
 
-- `release-please-config.json` defines the packages and the release type.
+- `release-please-config.json` defines the packages, linked-version plugin, and the release type.
 - `.release-please-manifest.json` tracks the current released version of each package. It starts at
   `0.0.0`; do not edit it by hand after the first release.
 
